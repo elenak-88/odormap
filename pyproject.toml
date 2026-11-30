@@ -7,7 +7,13 @@ authors = [
     { name = "Elena KUZOVLEVA elena.kuzovleva88@users.noreply.github.com", email = "elena.kuzovleva88@gmail.com" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "fastapi>=0.165.0",
+    "google-cloud-bigquery>=3.47.0",
+    "matplotlib>=3.11.2",
+    "scikit-learn>=1.9.1",
+    "uvicorn>=0.55.0",
+]
 
 [project.scripts]
 odormap = "odormap:main"
@@ -15,3 +21,8 @@ odormap = "odormap:main"
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pandas<3",
+]
