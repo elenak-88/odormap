@@ -1,0 +1,17 @@
+[project]
+name = "odormap"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Elena KUZOVLEVA elena.kuzovleva88@users.noreply.github.com", email = "elena.kuzovleva88@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+odormap = "odormap:main"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
