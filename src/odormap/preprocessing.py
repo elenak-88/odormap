@@ -4,6 +4,34 @@ from urllib.parse import quote
 import numpy as np
 from rdkit.Chem import PandasTools, rdFingerprintGenerator
 
+
+odor_columns = [
+    'alcoholic', 'aldehydic', 'alliaceous', 'almond', 'amber', 'animal',
+    'anisic', 'apple', 'apricot', 'aromatic', 'balsamic', 'banana',
+    'beefy', 'bergamot', 'berry', 'bitter', 'black currant', 'brandy',
+    'burnt', 'buttery', 'cabbage', 'camphoreous', 'caramellic', 'cedar',
+    'celery', 'chamomile', 'cheesy', 'cherry', 'chocolate', 'cinnamon',
+    'citrus', 'clean', 'clove', 'cocoa', 'coconut', 'coffee',
+    'cognac', 'cooked', 'cooling', 'cortex', 'coumarinic', 'creamy',
+    'cucumber', 'dairy', 'dry', 'earthy', 'ethereal', 'fatty',
+    'fermented', 'fishy', 'floral', 'fresh', 'fruit skin', 'fruity',
+    'garlic', 'gassy', 'geranium', 'grape', 'grapefruit', 'grassy',
+    'green', 'hawthorn', 'hay', 'hazelnut', 'herbal', 'honey',
+    'hyacinth', 'jasmin', 'juicy', 'ketonic', 'lactonic', 'lavender',
+    'leafy', 'leathery', 'lemon', 'lily', 'malty', 'meaty',
+    'medicinal', 'melon', 'metallic', 'milky', 'mint', 'muguet',
+    'mushroom', 'musk', 'musty', 'natural', 'nutty', 'odorless',
+    'oily', 'onion', 'orange', 'orangeflower', 'orris', 'ozone',
+    'peach', 'pear', 'phenolic', 'pine', 'pineapple', 'plum',
+    'popcorn', 'potato', 'powdery', 'pungent', 'radish', 'raspberry',
+    'ripe', 'roasted', 'rose', 'rummy', 'sandalwood', 'savory',
+    'sharp', 'smoky', 'soapy', 'solvent', 'sour', 'spicy',
+    'strawberry', 'sulfurous', 'sweaty', 'sweet', 'tea', 'terpenic',
+    'tobacco', 'tomato', 'tropical', 'vanilla', 'vegetable', 'vetiver',
+    'violet', 'warm', 'waxy', 'weedy', 'winey', 'woody',
+]
+
+
 def name_to_smiles(string:str):
 
     """function to get smiles from title, pubchem api for reference!"""
@@ -27,14 +55,15 @@ def smiles_to_name(string:str):
 
 
 def replace_1_with_weights(dataframe):
+    """converts ones to 1/n_descriptors in test data"""
 
-    """function to convert ones to 1/n_descriptors in data"""
-
-    odors = dataframe.columns[3:]
-    counts = dataframe[odors].sum(axis=1)
+    odors = dataframe[odor_columns]
+    counts = dataframe[odor_columns].sum(axis=1)
     counts[counts == 0] = 1
+
     for i in odors:
         dataframe[i] = dataframe[i] / counts
+    return dataframe
 
 
 def add_morgan_fp(df, smiles_col="nonStereoSMILES", radius=2, fp_size=512):
@@ -64,3 +93,28 @@ def add_morgan_fp(df, smiles_col="nonStereoSMILES", radius=2, fp_size=512):
     df_morgan = df_morgan[df_morgan["ROMol"].notna()].reset_index(drop=True)   # retire les SMILES invalides
     df_morgan["morgan"] = df_morgan["ROMol"].apply(morgan.GetFingerprintAsNumPy)
     return df_morgan
+
+
+def find_molecules_from_smells(df, smells:list):
+
+    """returns top 5 molecules with asked for smells"""
+
+    odors = df[odor_columns] > 0
+    smells = list(dict.fromkeys(smells))
+
+    matches = odors[smells].sum(axis=1)
+
+    total = odors.sum(axis=1) + len(smells) - matches
+
+    results = df[["name", "nonStereoSMILES", "descriptors"]].copy()
+    results["score"] = matches / total.clip(lower=1)
+
+    results = results[matches > 0]
+    results = results.sort_values("score", ascending=False)
+
+    top5=[]
+
+    for i in results.head(5)["name"]:
+        top5.append(i)
+
+    return top5
