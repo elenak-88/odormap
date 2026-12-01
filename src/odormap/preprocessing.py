@@ -3,6 +3,7 @@ import requests
 from urllib.parse import quote
 import numpy as np
 from rdkit.Chem import PandasTools, rdFingerprintGenerator
+from langchain.tools import tool
 
 
 odor_columns = [
@@ -31,6 +32,8 @@ odor_columns = [
     'violet', 'warm', 'waxy', 'weedy', 'winey', 'woody',
 ]
 
+raw_data_with_name = pd.read_csv("../DATA/full_data_with_name.csv")
+
 
 def name_to_smiles(string:str):
 
@@ -56,7 +59,6 @@ def smiles_to_name(string:str):
 
 def replace_1_with_weights(dataframe):
     """converts ones to 1/n_descriptors in test data"""
-
     odors = dataframe[odor_columns]
     counts = dataframe[odor_columns].sum(axis=1)
     counts[counts == 0] = 1
@@ -95,9 +97,19 @@ def add_morgan_fp(df, smiles_col="nonStereoSMILES", radius=2, fp_size=512):
     return df_morgan
 
 
-def find_molecules_from_smells(df, smells:list):
 
-    """returns top 5 molecules with asked for smells"""
+@tool("search_by_odor")
+def find_molecules_from_smells(smells:list[str]) -> list[str]:
+
+    """
+    Returns top 5 molecules matching the requested odor descriptors.
+
+    Args:
+
+        smells: list of comma seperated values, that would be used for search.
+    """
+
+    df = raw_data_with_name
 
     odors = df[odor_columns] > 0
     smells = list(dict.fromkeys(smells))
