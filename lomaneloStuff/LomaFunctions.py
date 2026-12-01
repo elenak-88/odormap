@@ -5,7 +5,7 @@ from urllib.parse import quote
 
 def name_to_smiles(string:str):
 
-    """function to get smiles from title, pubchem api for reference"""
+    """function to get smiles from title, pubchem api for reference!"""
 
     url = f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{quote(string.strip(), safe='')}/property/ConnectivitySMILES/TXT"
 
@@ -15,7 +15,7 @@ def name_to_smiles(string:str):
 
 def smiles_to_name(string:str):
 
-    """function to get title NOT IUPAC Name, pubchem api for reference"""
+    """function to get title NOT IUPAC Name, pubchem api for reference!"""
 
     url = f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/property/Title/TXT"
 
