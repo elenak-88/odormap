@@ -1,7 +1,10 @@
 import joblib
+import keras
 import numpy as np
 import pandas as pd
+from keras import layers
 from sklearn.ensemble import RandomForestClassifier
+
 
 """Odor prediction models: training, probabilities, saving."""
 
@@ -25,16 +28,70 @@ def rfc_fit(
     return rfc
 
 
-def predict_proba_df(model, X, y_ref):
-    """Probability that each odor is present, in the DataFrame aligned with y_ref index and columns."""
-    columns = []
-    for p in model.predict_proba(X):
-        if p.shape[1] == 2:               # le modèle a vu les 2 classes
-            columns.append(p[:, 1])
-        else:                             # une seule classe vue : proba = 0
-            columns.append(np.zeros(len(X)))
-    return pd.DataFrame(np.stack(columns, axis=1), index=y_ref.index, columns=y_ref.columns)
+def dnn_fit(X_train, y_train, epochs=100, batch_size=64, seed=42):
+    """Fit a multi-label dense neural network: one sigmoid output per odor."""
+    keras.utils.set_random_seed(seed)
+    X = np.asarray(X_train, dtype="float32")
+    y = np.asarray(y_train, dtype="float32")
 
+    model = keras.Sequential([
+        layers.Input(shape=(X.shape[1],)),
+        layers.Dense(512, activation="relu"),
+        layers.Dropout(0.3),
+        layers.Dense(256, activation="relu"),
+        layers.Dropout(0.3),
+        layers.Dense(y.shape[1], activation="sigmoid"),
+    ])
+    model.compile(
+        optimizer="adam",
+        loss="binary_crossentropy",
+        metrics=[keras.metrics.AUC(name="auc", multi_label=True)],
+    )
+    early_stop = keras.callbacks.EarlyStopping(
+        monitor="val_auc", mode="max", patience=8, restore_best_weights=True
+    )
+    model.fit(
+        X, y,
+        validation_split=0.15,
+        epochs=epochs,
+        batch_size=batch_size,
+        callbacks=[early_stop],
+        verbose=2,
+    )
+    return model
+
+def predict_proba_df(model, X, y_ref):
+    """Probability that each odor is present, as a DataFrame aligned on y_ref.
+
+    Works with a scikit-learn model (random forest) and a Keras model (DNN).
+    """
+    if hasattr(model, "predict_proba"):            # scikit-learn : liste de 138 tableaux
+        columns = [
+            p[:, 1] if p.shape[1] == 2 else np.zeros(len(X))   # une seule classe vue : proba = 0
+            for p in model.predict_proba(X)
+        ]
+        proba = np.stack(columns, axis=1)
+    else:                                          # Keras : matrice (n, 138)
+        proba = model.predict(np.asarray(X, dtype="float32"), verbose=0)
+
+    return pd.DataFrame(proba, index=y_ref.index, columns=y_ref.columns)
+
+
+
+def combine_proba(proba_rfc, proba_dnn, w_rf=0.5):
+    """Weighted average of the random forest and DNN probabilities."""
+    assert proba_rfc.shape == proba_dnn.shape, "different shapes"
+    assert (proba_rfc.columns == proba_dnn.columns).all(), "different columns"
+    return w_rf * proba_rfc + (1 - w_rf) * proba_dnn
+
+
+def predict_proba_mix(rf, dnn, X, y_ref, w_rf=0.5):
+    """Combined probabilities of the random forest and the DNN."""
+    return combine_proba(
+        predict_proba_df(rf, X, y_ref),      # la fonction unifiée gère RF et Keras
+        predict_proba_df(dnn, X, y_ref),
+        w_rf,
+    )
 
 def odors_main(proba_df, y_ref, df, i, threshold=0.5):
     """For molecule i : SMILES, original descripters and a table of odors with proba > threshold."""
@@ -50,7 +107,28 @@ def odors_main(proba_df, y_ref, df, i, threshold=0.5):
         "odeurs": table,
     }
 
-def save_model(model, labels, model_path="models/rf.joblib"):
+def save_model(model, labels, model_path="models/model_XXX.joblib"): # Nom à definir
     """Save the model and the list of odor descripters in a single file."""
     model_data = {"model": model, "labels": list(labels)}
     joblib.dump(model_data, model_path, compress=3)
+
+
+
+
+
+
+# def predict_proba_df(model, X, y_ref):
+#     """Probability that each odor is present, in the DataFrame aligned with y_ref index and columns."""
+#     columns = []
+#     for p in model.predict_proba(X):
+#         if p.shape[1] == 2:               # le modèle a vu les 2 classes
+#             columns.append(p[:, 1])
+#         else:                             # une seule classe vue : proba = 0
+#             columns.append(np.zeros(len(X)))
+#     return pd.DataFrame(np.stack(columns, axis=1), index=y_ref.index, columns=y_ref.columns)
+
+
+# def dnn_predict_proba_df(model, X, y_ref):
+#     """Probability that each odor is present, as a DataFrame aligned on y_ref."""
+#     proba = model.predict(np.asarray(X, dtype="float32"), verbose=0)
+#     return pd.DataFrame(proba, index=y_ref.index, columns=y_ref.columns)
