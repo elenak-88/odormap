@@ -2,7 +2,7 @@ import pandas as pd
 from sklearn.decomposition import PCA
 import umap
 import matplotlib.pyplot as plt
-from src.odormap.model_KN import load_model_KN
+from src.odormap.models import load_model_KN
 
 def get_df_index_similar_odors(odor):
     """
