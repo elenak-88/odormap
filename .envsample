@@ -1,0 +1,9 @@
+IMAGE_NAME=odor-map-api
+
+GCP_REGION=europe-west1
+
+DOCKER_REPO_NAME=odor-map
+
+GCP_PROJECT=odormap-516508
+
+GAR_IMAGE_NAME=$GCP_REGION-docker.pkg.dev/$GCP_PROJECT/$DOCKER_REPO_NAME/$IMAGE_NAME
