@@ -42,7 +42,8 @@ def rfc_fit(
 def dnn_fit(X_train, y_train, epochs=100, batch_size=64, seed=42):
     """Fit a multi-label dense neural network: one sigmoid output per odor."""
     keras.utils.set_random_seed(seed)
-    #X = np.stack(X_train.values)
+
+    X = np.stack(X_train.values)
     y = np.asarray(y_train, dtype="float32")
     X = to_matrix(X_train).astype("float32")
 
@@ -68,7 +69,7 @@ def dnn_fit(X_train, y_train, epochs=100, batch_size=64, seed=42):
         epochs=epochs,
         batch_size=batch_size,
         callbacks=[early_stop],
-        verbose=2,
+        verbose=0,
     )
     return model
 
