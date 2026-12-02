@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 from keras import layers
 from sklearn.ensemble import RandomForestClassifier
+from sklearn.neighbors import NearestNeighbors
 
 
 """Odor prediction models: training, probabilities, saving."""
@@ -113,7 +114,15 @@ def save_model(model, labels, model_path="models/model_XXX.joblib"): # Nom à de
     joblib.dump(model_data, model_path, compress=3)
 
 
+def load_model_KN(X):
+    """Load a neirest neighbors model that searches for all neighbors
+    in a given perimeter defined by radius"""
 
+    # Nearest neighbors model
+    model_KN = NearestNeighbors(radius=0.02, metric="hamming") # metric = "cosine" si on travaille avec des vecteurs poids
+    model_KN.fit(X)
+
+    return model_KN
 
 
 
