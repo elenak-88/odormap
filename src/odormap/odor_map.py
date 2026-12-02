@@ -23,7 +23,7 @@ def get_df_index_similar_odors(odor):
 
     return X_train, indices[1][0]
 
-def plot_odor_map(X_2D, query_2d, neighbors_2d):
+def plot_odor_map(X_2d, query_2d, neighbors_2d):
 
     # Affichage de toutes les molécules
     plt.figure(figsize=(10, 8))
@@ -38,8 +38,8 @@ def plot_odor_map(X_2D, query_2d, neighbors_2d):
 
     # affichage des 5 voisins
     plt.scatter(
-        neighbors_2d[0][:, 0],
-        neighbors_2d[0][:, 1],
+        neighbors_2d[:, 0],
+        neighbors_2d[:, 1],
         color="green",
         s=50,
         label="Top 5 voisins"
@@ -56,7 +56,7 @@ def plot_odor_map(X_2D, query_2d, neighbors_2d):
     )
 
     # Relier la requête aux voisins
-    for neighbor in neighbors_2d[0]:
+    for neighbor in neighbors_2d:
         plt.plot(
             [query_2d[0, 0], neighbor[0]],
             [query_2d[0, 1], neighbor[1]],
@@ -91,6 +91,34 @@ def plot_odor_neighboors_on_PCA_map(odor):
     odor_2d = pca.transform(odor.reshape(1, -1))
 
     # les voisins trouvés dans les coordonnées du PCA
+    neighbors_2d = X_2d[indices]
+
+    # Affichage de la map
+    plot_odor_map(X_2d, odor_2d, neighbors_2d)
+
+
+def plot_odor_neighboors_on_UMAP_map(odor):
+    """plot odors map with close neighboors of the input
+    odor: binary vector of odors descriptors
+    """
+    # find df indices of neighbors
+    X_train, indices = get_df_index_similar_odors(odor)
+
+    # Réduction en 2D
+    reducer = umap.UMAP(
+        n_neighbors=10,
+        min_dist=0.05,
+        metric="hamming",
+        random_state=42
+    )
+
+    # Projection du dataset
+    X_2d = reducer.fit_transform(X_train)
+
+    # Projection de la molécule requête
+    odor_2d = reducer.transform(odor.reshape(1, -1))
+
+    # Coordonnées des voisins
     neighbors_2d = X_2d[indices]
 
     # Affichage de la map
