@@ -3,7 +3,7 @@ import requests
 from urllib.parse import quote
 import numpy as np
 from rdkit.Chem import PandasTools, rdFingerprintGenerator
-from langchain.tools import tool
+#from langchain.tools import tool
 
 
 odor_columns = [
@@ -32,7 +32,7 @@ odor_columns = [
     'violet', 'warm', 'waxy', 'weedy', 'winey', 'woody',
 ]
 
-raw_data_with_name = pd.read_csv("../DATA/full_data_with_name.csv")
+#raw_data_with_name = pd.read_csv("../DATA/full_data_with_name.csv")
 
 
 def name_to_smiles(string:str):
@@ -98,7 +98,7 @@ def add_morgan_fp(df, smiles_col="nonStereoSMILES", radius=2, fp_size=512):
 
 
 
-@tool("search_by_odor")
+#@tool("search_by_odor")
 def find_molecules_from_smells(smells:list[str]) -> list[str]:
 
     """
