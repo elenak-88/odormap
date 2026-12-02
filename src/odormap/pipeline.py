@@ -8,8 +8,11 @@ def train_rf(X_train, y_train, n_estimators=300, random_state=42):
     # rf = RandomForestClassifier(
     #     n_estimators=n_estimators, n_jobs=-1, random_state=random_state
     # )
-    rf = RandomForestClassifier(n_estimators=300, class_weight="balanced_subsample",
-                       min_samples_leaf=2, n_jobs=-1, random_state=42)
+    rf = RandomForestClassifier(n_estimators=n_estimators,
+                                class_weight="balanced_subsample",
+                                min_samples_leaf=2,
+                                n_jobs=-1,
+                                random_state=42)
     rf.fit(X_train, y_train)
     return rf
 
