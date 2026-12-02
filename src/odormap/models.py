@@ -8,6 +8,13 @@ from sklearn.neighbors import NearestNeighbors
 
 
 """Odor prediction models: training, probabilities, saving."""
+def to_matrix(X):
+    """Return X as a 2D numpy array, even if it is a pandas Series of arrays."""
+    if hasattr(X, "values"):          # Series ou DataFrame
+        X = X.values
+    if X.dtype == object:             # chaque case contient un tableau
+        X = np.stack(X)
+    return np.asarray(X)
 
 def rfc_fit(
     X_train,
@@ -17,6 +24,9 @@ def rfc_fit(
     class_weight="balanced_subsample",
     random_state=42,):
     """Fit a multi-label random forest."""
+
+ #   X_train = np.stack(X_train.values)
+    X_train = to_matrix(X_train)
 
     rfc = RandomForestClassifier(
         n_estimators=n_estimators,
@@ -35,6 +45,7 @@ def dnn_fit(X_train, y_train, epochs=100, batch_size=64, seed=42):
 
     X = np.stack(X_train.values)
     y = np.asarray(y_train, dtype="float32")
+    X = to_matrix(X_train).astype("float32")
 
     model = keras.Sequential([
         layers.Input(shape=(X.shape[1],)),
@@ -62,11 +73,14 @@ def dnn_fit(X_train, y_train, epochs=100, batch_size=64, seed=42):
     )
     return model
 
+
 def predict_proba_df(model, X, y_ref):
     """Probability that each odor is present, as a DataFrame aligned on y_ref.
 
     Works with a scikit-learn model (random forest) and a Keras model (DNN).
     """
+    X = to_matrix(X)
+
     if hasattr(model, "predict_proba"):            # scikit-learn : liste de 138 tableaux
         columns = [
             p[:, 1] if p.shape[1] == 2 else np.zeros(len(X))   # une seule classe vue : proba = 0
@@ -106,7 +120,7 @@ def odors_main(proba_df, y_ref, df, i, threshold=0.5):
     return {
         "smiles": df.loc[idx, "nonStereoSMILES"],
         "descriptors": df.loc[idx, "descriptors"],
-        "odeurs": table,
+        "odors": table,
     }
 
 def save_model(model, labels, model_path="models/model_XXX.joblib"): # Nom à definir
