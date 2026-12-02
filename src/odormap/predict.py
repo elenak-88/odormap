@@ -7,7 +7,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from odormap.pipeline import predict_proba_df
+from odormap.models import predict_proba_df
 from odormap.preprocessing import add_morgan_fp
 
 MODEL_PATH = "models/XXXXX.joblib" #remplacer par le nom du fichier
@@ -23,7 +23,10 @@ def load_model(model_path=MODEL_PATH):
 
 
 def predict(model, labels, smiles: str, threshold: float = 0.2):
-    """Odeurs prédites (proba > seuil) pour un SMILES, triées par probabilité."""
+    """Odor prediction (proba > seuil) for molecule SMILES, sorted by probability."""
+    # Function uses "predict_proba_df" from odormap/models.py
+    # Function uses "add_morgan_fp"  from odormap.preprocessing.py
+
     row = add_morgan_fp(pd.DataFrame({"nonStereoSMILES": [smiles]}))
     if row.empty:
         raise ValueError(f"SMILES invalide : {smiles}")
