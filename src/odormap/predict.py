@@ -10,7 +10,7 @@ import pandas as pd
 from odormap.models import predict_proba_df
 from odormap.preprocessing import add_morgan_fp
 
-MODEL_PATH = "models/XXXXX.joblib" #remplacer par le nom du fichier
+MODEL_PATH = "models/dnn.joblib" #remplacer par le nom du fichier
 
 # set_config(transform_output="pandas")
 
