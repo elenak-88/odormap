@@ -6,7 +6,9 @@ from pathlib import Path
 from keras import layers
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.neighbors import NearestNeighbors
+from sklearn.model_selection import train_test_split
 from keras import regularizers
+from src.odormap.preprocessing import add_morgan_fp
 
 
 """Odor prediction models: training, probabilities, saving."""
@@ -41,39 +43,39 @@ def rfc_fit(
     return rfc
 
 
-def dnn_fit(X_train, y_train, epochs=100, batch_size=64, seed=42):
-    """Fit a multi-label dense neural network: one sigmoid output per odor."""
-    keras.utils.set_random_seed(seed)
+# def dnn_fit(X_train, y_train, epochs=100, batch_size=64, seed=42):
+#     """Fit a multi-label dense neural network: one sigmoid output per odor."""
+#     keras.utils.set_random_seed(seed)
 
-    X = np.stack(X_train.values)
-    y = np.asarray(y_train, dtype="float32")
-    X = to_matrix(X_train).astype("float32")
+#     X = np.stack(X_train.values)
+#     y = np.asarray(y_train, dtype="float32")
+#     X = to_matrix(X_train).astype("float32")
 
-    model = keras.Sequential([
-        layers.Input(shape=(X.shape[1],)),
-        layers.Dense(512, activation="relu"),
-        layers.Dropout(0.3),
-        layers.Dense(256, activation="relu"),
-        layers.Dropout(0.3),
-        layers.Dense(y.shape[1], activation="sigmoid"),
-    ])
-    model.compile(
-        optimizer="adam",
-        loss="binary_crossentropy",
-        metrics=[keras.metrics.AUC(name="auc", multi_label=True)],
-    )
-    early_stop = keras.callbacks.EarlyStopping(
-        monitor="val_auc", mode="max", patience=8, restore_best_weights=True
-    )
-    model.fit(
-        X, y,
-        validation_split=0.15,
-        epochs=epochs,
-        batch_size=batch_size,
-        callbacks=[early_stop],
-        verbose=0,
-    )
-    return model
+#     model = keras.Sequential([
+#         layers.Input(shape=(X.shape[1],)),
+#         layers.Dense(512, activation="relu"),
+#         layers.Dropout(0.3),
+#         layers.Dense(256, activation="relu"),
+#         layers.Dropout(0.3),
+#         layers.Dense(y.shape[1], activation="sigmoid"),
+#     ])
+#     model.compile(
+#         optimizer="adam",
+#         loss="binary_crossentropy",
+#         metrics=[keras.metrics.AUC(name="auc", multi_label=True)],
+#     )
+#     early_stop = keras.callbacks.EarlyStopping(
+#         monitor="val_auc", mode="max", patience=8, restore_best_weights=True
+#     )
+#     model.fit(
+#         X, y,
+#         validation_split=0.15,
+#         epochs=epochs,
+#         batch_size=batch_size,
+#         callbacks=[early_stop],
+#         verbose=0,
+#     )
+#     return model
 
 
 def dnn_fit(X_train, y_train, epochs=1000, batch_size=64, learning_rate=3e-4, l2=5e-5, seed=42):
@@ -161,16 +163,12 @@ def odors_main(proba_df, y_ref, df, i, threshold=0.5):
         "odors": table,
     }
 
-def save_model(model, model_path="../models/dnn_model.joblib"):
-    """Save the model to a file."""
-    model_path = Path(model_path)
-    model_path.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump(model, model_path, compress=3) #Work with recent version of keras, if not use model.save()
-
 
 def load_model_KN(X):
     """Load a neirest neighbors model that searches for all neighbors
-    in a given perimeter defined by radius"""
+    in a given perimeter defined by radius
+    X: dataframe with odors binary descriptors
+    """
 
     # Nearest neighbors model
     model_KN = NearestNeighbors(radius=0.02, metric="hamming") # metric = "cosine" si on travaille avec des vecteurs poids
@@ -178,6 +176,36 @@ def load_model_KN(X):
 
     return model_KN
 
+def save_model(type_model="dnn", do_train_test_split=False, model_path="../models/dnn_model.joblib"):
+    """
+    type_model: choose model for wich method .fit is already defined in models.py
+    do_train_test_split: train model on all train_with_name.csv or only on 70% of the data
+    model_path: where to save the model and with what name
+    """
+
+    # load data
+    df = pd.read_csv("../DATA/train_with_name.csv")
+    df_morgan = add_morgan_fp(df)
+
+    y = df_morgan.copy().drop(columns=["nonStereoSMILES", "morgan", "ROMol", "name", "descriptors"])
+    X = df_morgan.copy()["morgan"]
+
+    if do_train_test_split:
+        X_train, _, y_train, _ = train_test_split(X,y, test_size=0.3, random_state=42)
+    else:
+        X_train = X
+        y_train = y
+
+    # fit model
+    if type_model == "dnn":
+        model = dnn_fit(X_train, y_train)
+    else:
+        print("no other model yet")
+
+    # save model
+    model_path = Path(model_path)
+    model_path.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(model, model_path, compress=3) #Work with recent version of keras, if not use model.save()
 
 
 # def predict_proba_df(model, X, y_ref):
