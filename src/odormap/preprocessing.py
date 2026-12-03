@@ -120,6 +120,7 @@ def add_morgan_fp(df, smiles_col="nonStereoSMILES", radius=2, fp_size=512):
 
     df_morgan = df.copy()
     PandasTools.AddMoleculeColumnToFrame(df_morgan, smiles_col, "ROMol")
+
     df_morgan = df_morgan[df_morgan["ROMol"].notna()].reset_index(drop=True)   # retire les SMILES invalides
     df_morgan["morgan"] = df_morgan["ROMol"].apply(morgan.GetFingerprintAsNumPy)
     return df_morgan
