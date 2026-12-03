@@ -6,6 +6,9 @@ import numpy as np
 import matplotlib.pyplot as plt
 from src.odormap.models import load_model_KN, dnn_fit
 from src.odormap.preprocessing import add_morgan_fp
+from matplotlib.patches import Ellipse
+from scipy.spatial import ConvexHull
+from scipy.stats import gaussian_kde
 
 def get_df_index_similar_odors(odor):
     """
@@ -25,6 +28,54 @@ def get_df_index_similar_odors(odor):
     indices = model.radius_neighbors([odor])
 
     return X_train, indices[1][0]
+
+def plot_ellipse(points_2d, label, color=None, n_std=2, alpha=0.25):
+    mean = points_2d.mean(axis=0)
+    cov = np.cov(points_2d, rowvar=False)
+    vals, vecs = np.linalg.eigh(cov)
+    order = vals.argsort()[::-1]
+    vals, vecs = vals[order], vecs[:, order]
+
+    angle = np.degrees(np.arctan2(vecs[1, 0], vecs[0, 0]))
+    width, height = 2 * n_std * np.sqrt(vals)
+
+    ell = Ellipse(
+        xy=mean, width=width, height=height, angle=angle,
+        facecolor=color, edgecolor=color, alpha=alpha,
+        linewidth=1.5, label=label,
+    )
+    plt.gca().add_patch(ell)
+
+def plot_zone(points_2d, label, color=None, alpha=0.25):
+    hull = ConvexHull(points_2d)
+    verts = points_2d[hull.vertices]
+    poly = plt.Polygon(
+        verts,
+        facecolor=color, edgecolor=color,
+        alpha=alpha, linewidth=1.5, label=label,
+    )
+    plt.gca().add_patch(poly)
+
+
+def plot_density_zone(points_2d, label, color=None, mass=0.8, alpha=0.3, grid_size=200):
+    kde = gaussian_kde(points_2d.T)
+
+    # grille couvrant les points avec une marge
+    pad = 0.2 * (points_2d.max(axis=0) - points_2d.min(axis=0))
+    xmin, ymin = points_2d.min(axis=0) - pad
+    xmax, ymax = points_2d.max(axis=0) + pad
+    xx, yy = np.meshgrid(np.linspace(xmin, xmax, grid_size),
+                         np.linspace(ymin, ymax, grid_size))
+    zz = kde(np.vstack([xx.ravel(), yy.ravel()])).reshape(xx.shape)
+
+    # seuil de densité tel que `mass` des points soient au-dessus
+    dens_at_points = kde(points_2d.T)
+    level = np.quantile(dens_at_points, 1 - mass)
+
+    plt.contourf(xx, yy, zz, levels=[level, zz.max()], colors=[color], alpha=alpha)
+    plt.contour(xx, yy, zz, levels=[level], colors=[color], linewidths=1.5)
+    plt.plot([], [], color=color, label=label)   # entrée de légende
+
 
 def plot_odor_map(X_2d, query_2d=None, neighbors_2d=None):
 
@@ -209,13 +260,13 @@ def plot_odor_neighboors_on_RNN_map(odor, dimension=2, reducer_type="UMAP"):
 
 
 
-def plot_odor_map_descriptors():
+def plot_odor_map_descriptors(zones=False):
 
     # Load data for dnn model
     df = pd.read_csv("../DATA/train_with_name.csv")
 
     # find df indices of neighbors
-    X_train, _ = get_df_index_similar_odors(odor)
+    X_train = df.drop(columns=["nonStereoSMILES", "name", "descriptors"])
 
     reducer = umap.UMAP(n_components=2, metric="cosine", random_state=42)
 
@@ -235,11 +286,12 @@ def plot_odor_map_descriptors():
     # get most commons odors ( gives: ['fruity', 'green', 'sweet', 'floral', 'herbal', 'woody', 'fatty',
     #   'fresh', 'waxy', 'spicy', 'sulfurous', 'oily', 'tropical', 'citrus',
     #   'nutty', 'earthy', 'rose', 'meaty', 'apple', 'vegetable'])
-    descriptors = df.drop(columns=["nonStereoSMILES", "name", "descriptors"]).sum(axis=0).sort_values(ascending=False).head(10).index
+    descriptors = df.drop(columns=["nonStereoSMILES", "name", "descriptors"]).sum(axis=0).sort_values(ascending=False).head(3).index
 
     descriptors_all = df.drop(columns=["nonStereoSMILES", "name", "descriptors"]).columns
 
-    for descriptor in descriptors:
+    colors = plt.cm.tab10.colors
+    for i, descriptor in enumerate(descriptors):  # dict {nom: array (n,2)}
         index = list(descriptors_all).index(descriptor)
         odor = np.zeros(len(descriptors_all))
         odor[index] = 1
@@ -257,6 +309,9 @@ def plot_odor_map_descriptors():
             s=10,
             label=descriptor
         )
+        if zones:
+            plot_density_zone(descriptor_2d, label=descriptor, color=colors[i % 10], mass=0.5, grid_size=400)
+
 
     plt.xlabel("Axis 1")
     plt.ylabel("Axis 2")
