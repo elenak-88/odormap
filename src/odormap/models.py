@@ -8,7 +8,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.neighbors import NearestNeighbors
 from sklearn.model_selection import train_test_split
 from keras import regularizers
-from src.odormap.preprocessing import add_morgan_fp
+from odormap.preprocessing import add_morgan_fp
 
 
 """Odor prediction models: training, probabilities, saving."""

@@ -1,9 +1,16 @@
 from langchain.tools import tool
 import pandas as pd
+import numpy as np
 from typing import Literal
 import requests
+import joblib
+from odormap.predict import predict
 
 raw_data_with_name = pd.read_csv("../DATA/full_data_with_name.csv")
+
+
+
+dnn_model = joblib.load("../models/dnn_model.joblib")
 
 odor_columns = [
     'alcoholic', 'aldehydic', 'alliaceous', 'almond', 'amber', 'animal',
@@ -135,13 +142,13 @@ def find_molecules_from_smells(smells:list[Literal[
     return top5
 
 
-@tool
-def smiles_to_name(string:str):
 
-    """
-    Use this function to get Title/Name of a molecule from its SMILES Structure
-    function to get title NOT IUPAC Name, pubchem api for reference!
+@tool(parse_docstring=True)
+def smiles_to_name(string: str):
+    """Look up a molecule's PubChem title from its SMILES structure.
 
+    Args:
+        string: The molecule's SMILES string.
     """
 
     url = f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/property/Title/TXT"
@@ -149,3 +156,29 @@ def smiles_to_name(string:str):
     response = requests.get(url, params={"smiles":string})
 
     return (str(response.content)[2:-3])
+
+@tool(parse_docstring=True)
+def similar_molecules(string:str):
+    """
+    Look up similiar molecules to the one asked about from it's odors
+
+    Args:
+        string: The molecule's SMILES string
+
+    """
+
+    raw_data_with_name
+
+    return
+
+@tool(parse_docstring=True)
+def find_odors_from_smiles_structure_or_name(string:str):
+
+    """Predict the five most likely odor descriptors for a molecule using the DNN model.
+
+    Args:
+        string: A SMILES structure or a molecule name from the OdorMap dataset.
+    """
+    predictions = predict(model=dnn_model, smiles=string, threshold= 0.2)
+
+    return predictions
