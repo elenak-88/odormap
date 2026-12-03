@@ -2,6 +2,7 @@ import joblib
 import keras
 import numpy as np
 import pandas as pd
+from pathlib import Path
 from keras import layers
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.neighbors import NearestNeighbors
@@ -123,10 +124,11 @@ def odors_main(proba_df, y_ref, df, i, threshold=0.5):
         "odors": table,
     }
 
-def save_model(model, labels, model_path="models/model_XXX.joblib"): # Nom à definir
-    """Save the model and the list of odor descripters in a single file."""
-    model_data = {"model": model, "labels": list(labels)}
-    joblib.dump(model_data, model_path, compress=3)
+def save_model(model, model_path="../models/dnn_model.joblib"):
+    """Save the model to a file."""
+    model_path = Path(model_path)
+    model_path.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(model, model_path, compress=3) #Work with recent version of keras, if not use model.save()
 
 
 def load_model_KN(X):
