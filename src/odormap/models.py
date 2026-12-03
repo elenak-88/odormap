@@ -2,9 +2,11 @@ import joblib
 import keras
 import numpy as np
 import pandas as pd
+from pathlib import Path
 from keras import layers
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.neighbors import NearestNeighbors
+from keras import regularizers
 
 
 """Odor prediction models: training, probabilities, saving."""
@@ -74,6 +76,42 @@ def dnn_fit(X_train, y_train, epochs=100, batch_size=64, seed=42):
     return model
 
 
+def dnn_fit(X_train, y_train, epochs=1000, batch_size=64, learning_rate=3e-4, l2=5e-5, seed=42):
+    """Fit a multi-label dense neural network: one sigmoid output per odor."""
+    # keras.utils.set_random_seed(seed)
+    BEST_DNN = dict(widths=(1024, 512), dropout=0.5, learning_rate=3e-4, l2=5e-5)
+
+    X = to_matrix(X_train).astype("float32")
+    y = np.asarray(y_train, dtype="float32")
+
+    model = keras.Sequential([
+        layers.Input(shape=(X.shape[1],)),
+        layers.Dense(1024, activation="relu", kernel_regularizer=regularizers.l2(l2)),
+        layers.Dropout(0.5),
+        layers.Dense(512, activation="relu", kernel_regularizer=regularizers.l2(l2)),
+        layers.Dropout(0.5),
+        # layers.Dense(256, activation="relu", kernel_regularizer=regularizers.l2(l2)),
+        # layers.Dropout(0.5),
+        layers.Dense(y.shape[1], activation="sigmoid"),
+    ])
+    model.compile(
+        optimizer=keras.optimizers.Adam(learning_rate=learning_rate),
+        loss="binary_crossentropy",
+        metrics=[keras.metrics.AUC(name="auc", multi_label=True)],
+    )
+    early_stop = keras.callbacks.EarlyStopping(
+        monitor="val_auc", mode="max", patience=8, restore_best_weights=True
+    )
+    model.fit(
+        X, y,
+        validation_split=0.15,
+        epochs=epochs,
+        batch_size=batch_size,
+        callbacks=[early_stop],
+        verbose=0,
+    )
+    return model
+
 def predict_proba_df(model, X, y_ref):
     """Probability that each odor is present, as a DataFrame aligned on y_ref.
 
@@ -123,10 +161,11 @@ def odors_main(proba_df, y_ref, df, i, threshold=0.5):
         "odors": table,
     }
 
-def save_model(model, labels, model_path="models/model_XXX.joblib"): # Nom à definir
-    """Save the model and the list of odor descripters in a single file."""
-    model_data = {"model": model, "labels": list(labels)}
-    joblib.dump(model_data, model_path, compress=3)
+def save_model(model, model_path="../models/dnn_model.joblib"):
+    """Save the model to a file."""
+    model_path = Path(model_path)
+    model_path.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(model, model_path, compress=3) #Work with recent version of keras, if not use model.save()
 
 
 def load_model_KN(X):
