@@ -41,39 +41,39 @@ def rfc_fit(
     return rfc
 
 
-def dnn_fit(X_train, y_train, epochs=100, batch_size=64, seed=42):
-    """Fit a multi-label dense neural network: one sigmoid output per odor."""
-    keras.utils.set_random_seed(seed)
+# def dnn_fit(X_train, y_train, epochs=100, batch_size=64, seed=42):
+#     """Fit a multi-label dense neural network: one sigmoid output per odor."""
+#     keras.utils.set_random_seed(seed)
 
-    X = np.stack(X_train.values)
-    y = np.asarray(y_train, dtype="float32")
-    X = to_matrix(X_train).astype("float32")
+#     X = np.stack(X_train.values)
+#     y = np.asarray(y_train, dtype="float32")
+#     X = to_matrix(X_train).astype("float32")
 
-    model = keras.Sequential([
-        layers.Input(shape=(X.shape[1],)),
-        layers.Dense(512, activation="relu"),
-        layers.Dropout(0.3),
-        layers.Dense(256, activation="relu"),
-        layers.Dropout(0.3),
-        layers.Dense(y.shape[1], activation="sigmoid"),
-    ])
-    model.compile(
-        optimizer="adam",
-        loss="binary_crossentropy",
-        metrics=[keras.metrics.AUC(name="auc", multi_label=True)],
-    )
-    early_stop = keras.callbacks.EarlyStopping(
-        monitor="val_auc", mode="max", patience=8, restore_best_weights=True
-    )
-    model.fit(
-        X, y,
-        validation_split=0.15,
-        epochs=epochs,
-        batch_size=batch_size,
-        callbacks=[early_stop],
-        verbose=0,
-    )
-    return model
+#     model = keras.Sequential([
+#         layers.Input(shape=(X.shape[1],)),
+#         layers.Dense(512, activation="relu"),
+#         layers.Dropout(0.3),
+#         layers.Dense(256, activation="relu"),
+#         layers.Dropout(0.3),
+#         layers.Dense(y.shape[1], activation="sigmoid"),
+#     ])
+#     model.compile(
+#         optimizer="adam",
+#         loss="binary_crossentropy",
+#         metrics=[keras.metrics.AUC(name="auc", multi_label=True)],
+#     )
+#     early_stop = keras.callbacks.EarlyStopping(
+#         monitor="val_auc", mode="max", patience=8, restore_best_weights=True
+#     )
+#     model.fit(
+#         X, y,
+#         validation_split=0.15,
+#         epochs=epochs,
+#         batch_size=batch_size,
+#         callbacks=[early_stop],
+#         verbose=0,
+#     )
+#     return model
 
 
 def dnn_fit(X_train, y_train, epochs=1000, batch_size=64, learning_rate=3e-4, l2=5e-5, seed=42):
