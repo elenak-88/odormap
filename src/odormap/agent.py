@@ -1,7 +1,7 @@
 from langchain.chat_models import init_chat_model
 from langchain.agents import create_agent
 from dotenv import load_dotenv
-from odormap.agent_functions import find_molecules_from_smells, smiles_to_name, find_odors_from_smiles_structure_or_name
+from odormap.agent_functions import find_molecules_from_smells, smiles_to_name, find_odors_from_smiles, find_odors_from_molecule_name
 
 
 load_dotenv()
@@ -41,7 +41,8 @@ model = init_chat_model("ministral-3b-latest", model_provider="mistralai")
 # AGENT'S TOOLS
 tools = [find_molecules_from_smells,
          smiles_to_name,
-         find_odors_from_smiles_structure_or_name]
+         find_odors_from_molecule_name,
+         find_odors_from_smiles]
 
 # AGENT INITIATION
 odor_map_agent = create_agent(model, tools=tools, system_prompt=system_message)
