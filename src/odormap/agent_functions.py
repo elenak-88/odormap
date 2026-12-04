@@ -5,6 +5,7 @@ from typing import Literal
 import requests
 import joblib
 from odormap.predict import predict
+from odormap.preprocessing import name_to_smiles
 
 raw_data_with_name = pd.read_csv("DATA/full_data_with_name.csv")
 
@@ -176,13 +177,26 @@ def similar_molecules(string:str):
     return
 
 @tool(parse_docstring=True)
-def find_odors_from_smiles_structure_or_name(string:str):
+def find_odors_from_smiles(string:str):
 
     """Predict the five most likely odor descriptors for a molecule using the DNN model.
 
     Args:
-        string: A SMILES structure or a molecule name from the OdorMap dataset.
+        string: A SMILES structure
     """
+    predictions = predict(model=dnn_model, smiles=string, threshold= 0.2)
+
+    return predictions
+
+@tool(parse_docstring=True)
+def find_odors_from_molecule_name(string:str):
+    """Predict the five most likely odor descriptors for a molecule using the DNN model.
+
+    Args:
+        string: A name of the molecule.
+    """
+    string = name_to_smiles(string)
+
     predictions = predict(model=dnn_model, smiles=string, threshold= 0.2)
 
     return predictions
