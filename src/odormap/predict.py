@@ -9,6 +9,7 @@ import pandas as pd
 
 from odormap.models import predict_proba_df
 from odormap.preprocessing import add_morgan_fp, get_odor_labels
+from odormap.odor_map import plot_odor_neighboors_on_odor_map
 
 MODEL_PATH = "models/dnn.joblib" #remplacer par le nom du fichier
 
@@ -87,6 +88,30 @@ def predict(model, smiles: str, threshold=0.2, top_n_odors: int = 3):
         "status": "predicted",
         "odors": list(odors.index),
     }
+
+
+
+def predict_neighbors(model, smile):
+    "Transfrom smile to odor and then find similar molecules"
+
+    labels = get_odor_labels()
+
+    odor_dict = predict(model, smile)
+    odors_list = odor_dict["odors"] # [{"odor": name, "proba": round(float(p), 3)} for name, p in odors.items()]
+
+    # list non zero indexes of odors descriptors
+    odors_found = [[labels.index(odor), proba] for odor, proba in zip(pd.DataFrame(odors_list)["odor"], pd.DataFrame(odors_list)["proba"])]
+
+    # set odor vector
+    odor = np.zeros(len(labels))
+
+    for odor_found in odors_found:
+        odor[odor_found[0]] = 1 # binary vector, possible de change to proba weight: odor_found[1]
+
+    # plot results
+    fig = plot_odor_neighboors_on_odor_map(odor, dimension=2, reducer_type="UMAP")
+
+    return fig
 
 if __name__ == "__main__":
     model = load_model()

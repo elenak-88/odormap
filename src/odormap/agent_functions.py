@@ -6,11 +6,11 @@ import requests
 import joblib
 from odormap.predict import predict
 
-raw_data_with_name = pd.read_csv("../DATA/full_data_with_name.csv")
+raw_data_with_name = pd.read_csv("DATA/full_data_with_name.csv")
 
 
 
-dnn_model = joblib.load("../models/dnn_model.joblib")
+dnn_model = joblib.load("models/dnn_model.joblib")
 
 odor_columns = [
     'alcoholic', 'aldehydic', 'alliaceous', 'almond', 'amber', 'animal',
@@ -146,9 +146,13 @@ def find_molecules_from_smells(smells:list[Literal[
 @tool(parse_docstring=True)
 def smiles_to_name(string: str):
     """Look up a molecule's PubChem title from its SMILES structure.
+    DOESN'T NEED TO BE AN ODOR MOLCULE!
 
     Args:
         string: The molecule's SMILES string.
+
+    Returns:
+        the name or title of the molecule from it's SMILES structure.
     """
 
     url = f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/property/Title/TXT"
@@ -167,7 +171,7 @@ def similar_molecules(string:str):
 
     """
 
-    raw_data_with_name
+
 
     return
 
