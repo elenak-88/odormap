@@ -135,7 +135,8 @@ def dnn_fit(X_train, y_train, epochs=1000, batch_size=64, learning_rate=3e-4, l2
 
 from odormap.gnn_model import to_graphs
 
-
+# !!!! FOR PREDICTION OF -- ONE MOLECULE -- REFER TO "ODORS/PREDICT.PY" !!!
+# This function is used ONLY for model validation and used in predict.py
 def predict_proba_df(model, X, y_ref):
     """Probability of each odor, as a DataFrame aligned on y_ref (GNN, RF or DNN)."""
     if hasattr(model, "inputs") and len(model.inputs) == 2:     # GNN Keras: X = SMILES

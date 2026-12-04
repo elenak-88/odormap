@@ -22,26 +22,70 @@ def load_model(model_path=MODEL_PATH):
     return model_data["model"], model_data["labels"]
 
 
-def predict(model, smiles: str, threshold: float = 0.2):
-    """Odor prediction (proba > seuil) for molecule SMILES, sorted by probability."""
-    # Function uses "predict_proba_df" from odormap/models.py
-    # Function uses "add_morgan_fp"  from odormap.preprocessing.py
+# Predict test for ONE MOLECULE!!!!!
+import numpy as np
+import pandas as pd
+from rdkit import Chem
+
+from odormap.models import predict_proba_df
+from odormap.preprocessing import add_morgan_fp, get_odor_labels
+
+
+def is_gnn(model): #Used in predict function
+    """True if the model is the Keras GNN (2 inputs: atoms + adjacency)."""
+    return hasattr(model, "inputs") and len(model.inputs) == 2
+
+
+def predict(model, smiles: str, threshold=0.2, top_n_odors: int = 3):
+    """Predict the odors of one molecule (SMILES), sorted by probability.
+
+    Works with the DNN, the RF (Morgan fingerprints) and the GNN (molecular graph).
+    threshold: a single float, or a pd.Series with one threshold per odor.
+    If no odor exceeds the threshold, returns the top_n_odors most probable odors.
+    """
+    """ Utilisation :
+    from odormap.predict import predict
+
+    # GNN, single threshold
+    predict(gnn_model, "COc1cc(C=O)ccc1O")
+
+    # DNN, single threshold
+    predict(dnn_model, "COc1cc(C=O)ccc1O", threshold=0.3)
+
+    # GNN, one threshold per odor (computed on the validation set)
+    predict(gnn_model, "CCCCCC=CC(=O)O", threshold=thresholds)"""
 
     labels = get_odor_labels()
 
-    row = add_morgan_fp(pd.DataFrame({"nonStereoSMILES": [smiles]}))
-    if row.empty:
-        raise ValueError(f"SMILES invalide : {smiles}")
+    # 1. Check the SMILES
+    mol = Chem.MolFromSmiles(smiles)
+    if mol is None:
+        raise ValueError(f"Invalid SMILES: {smiles}. Please enter a valid SMILES string (e.g. CCO for ethanol).")
 
-    X = np.stack(row["morgan"].values)
-    y_ref = pd.DataFrame(columns=labels, index=row.index)   # sert seulement d'index et de noms de colonnes
+    # 2. Build the model input
+    if is_gnn(model):
+        max_atoms = model.inputs[0].shape[1]
+        if mol.GetNumAtoms() > max_atoms:
+            raise ValueError(f"Molecule too large: {mol.GetNumAtoms()} atoms (max {max_atoms}).")
+        X = pd.Series([smiles])                                          # GNN: SMILES
+    else:
+        X = add_morgan_fp(pd.DataFrame({"nonStereoSMILES": [smiles]}))["morgan"]  # DNN / RF: fingerprint
+
+    # 3. Probabilities for the 138 odors
+    y_ref = pd.DataFrame(columns=labels, index=[0])   # only used for index and column names
     proba = predict_proba_df(model, X, y_ref).iloc[0]
 
-    odors = proba[proba > threshold].sort_values(ascending=False)
+    # 4. Keep odors above the threshold (single value or one per odor)
+    if isinstance(threshold, pd.Series):
+        threshold = threshold[proba.index]
+    odors = proba[proba >= threshold].sort_values(ascending=False)
+    if odors.empty:
+        odors = proba.sort_values(ascending=False).head(top_n_odors)
+
     return {
         "smiles": smiles,
-        "status": "prédite",
-        "odors": [{"odor": name, "proba": round(float(p), 3)} for name, p in odors.items()],
+        "status": "predicted",
+        "odors": list(odors.index),
     }
 
 if __name__ == "__main__":

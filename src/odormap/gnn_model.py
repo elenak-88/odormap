@@ -1,17 +1,27 @@
 """Graph Neural Network (GCN) for odor prediction, built with Keras."""
 import keras
 import numpy as np
+import joblib
+
+from pathlib import Path
 from rdkit import Chem
 from keras import layers, regularizers
+from odormap.data import load_gnn_data, split_gnn_data
+from odormap.preprocessing import get_odor_labels
 
-def compute_max_atoms(smiles_list, percentile=99.9):
-    """Return the number of atoms at the given percentile."""
+SMILES_COL = "nonStereoSMILES"
+DATA_PATH = "../DATA/train_with_name.csv"
 
-    n_atoms = [Chem.MolFromSmiles(s).GetNumAtoms() for s in smiles_list]
-    return int(np.percentile(n_atoms, percentile))
+# FUNCTION MOVED TO DATA.PY
+# def compute_max_atoms(smiles_list, percentile=99.9):
+#     """Return the number of atoms at the given percentile."""
+
+#     n_atoms = [Chem.MolFromSmiles(s).GetNumAtoms() for s in smiles_list]
+#     return int(np.percentile(n_atoms, percentile))
 
 # Max size of molecules (99,9%)
-MAX_ATOMS = 67
+
+df_gnn, MAX_ATOMS = load_gnn_data()
 
 # ATOMS: the selected chemical elements C N O F P S Cl Br I.
 # Any other element, such as Si, B or Se, falls into the "other" category of one_hot.
@@ -96,13 +106,13 @@ def to_graphs(smiles_list, max_atoms=MAX_ATOMS):
     return [X, A]
 
 
-def gnn_fit(smiles_train, y_train, epochs=1000, batch_size=64,
+def gnn_fit(X_gnn_train, y_gnn_train, epochs=1000, batch_size=64,
             learning_rate=3e-4, l2=5e-5, seed=42, verbose=0):
     """Fit a multi-label graph neural network: one sigmoid output per odor."""
     keras.utils.set_random_seed(seed)
 
-    X, A = to_graphs(smiles_train)
-    y = np.asarray(y_train, dtype="float32")
+    X, A = to_graphs(X_gnn_train)
+    y = np.asarray(y_gnn_train, dtype="float32")
 
     # Shuffle before validation_split (which takes the last rows)
     idx = np.random.default_rng(seed).permutation(len(y))
@@ -146,3 +156,30 @@ def gnn_fit(smiles_train, y_train, epochs=1000, batch_size=64,
         verbose=verbose,
     )
     return model
+
+def train_and_save_gnn_model(do_train_test_split=False,
+               data_path=DATA_PATH,
+               model_path="../models/gnn_model.joblib"):
+    """Train the GNN and save it with joblib.
+
+    do_train_test_split: True -> train on the train set only, False -> train on all data
+    data_path: CSV file with the dataset
+    model_path: where to save the model, including the file name
+    """
+    if do_train_test_split:
+        X, X_val, y, y_val = split_gnn_data(data_path)
+    else:
+        df, _ = load_gnn_data(data_path)
+        X = df[SMILES_COL]
+        y = df[get_odor_labels()]
+
+    # Fit model
+    gnn_model = gnn_fit(X, y)
+
+    # Save model (works with recent Keras versions; otherwise use model.save())
+    model_path = Path(model_path)
+    model_path.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(gnn_model, model_path, compress=3)
+    print(f"Model saved: {model_path}")
+
+    return gnn_model
