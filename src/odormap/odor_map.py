@@ -414,3 +414,28 @@ def plot_RNN_map_descriptors():
     plt.grid(alpha=0.2)
 
     plt.show()
+
+from src.odormap.predict import predict
+from src.odormap.preprocessing import get_odor_labels
+
+def predict_neighbors(model, smile):
+    "Transfrom smile to odor and then find similar molecules"
+
+    labels = get_odor_labels()
+
+    odor_dict = predict(model, smile)
+    odors_list = odor_dict["odors"] # [{"odor": name, "proba": round(float(p), 3)} for name, p in odors.items()]
+
+    # list non zero indexes of odors descriptors
+    odors_found = [[labels.index(odor), proba] for odor, proba in zip(pd.DataFrame(odors_list)["odor"], pd.DataFrame(odors_list)["proba"])]
+
+    # set odor vector
+    odor = np.zeros(len(labels))
+
+    for odor_found in odors_found:
+        odor[odor_found[0]] = 1 # odor_found[1]
+
+    # plot results
+    fig = plot_odor_neighboors_on_odor_map(odor, dimension=2, reducer_type="UMAP")
+
+    return fig
