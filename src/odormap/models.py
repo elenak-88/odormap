@@ -114,24 +114,42 @@ def dnn_fit(X_train, y_train, epochs=1000, batch_size=64, learning_rate=3e-4, l2
     )
     return model
 
+# def predict_proba_df(model, X, y_ref):
+#     """Probability that each odor is present, as a DataFrame aligned on y_ref.
+
+#     Works with a scikit-learn model (random forest) and a Keras model (DNN).
+#     """
+#     X = to_matrix(X)
+
+#     if hasattr(model, "predict_proba"):            # scikit-learn : liste de 138 tableaux
+#         columns = [
+#             p[:, 1] if p.shape[1] == 2 else np.zeros(len(X))   # une seule classe vue : proba = 0
+#             for p in model.predict_proba(X)
+#         ]
+#         proba = np.stack(columns, axis=1)
+#     else:                                          # Keras : matrice (n, 138)
+#         proba = model.predict(np.asarray(X, dtype="float32"), verbose=0)
+
+#     return pd.DataFrame(proba, index=y_ref.index, columns=y_ref.columns)
+
+
+from odormap.gnn_model import to_graphs
+
+
 def predict_proba_df(model, X, y_ref):
-    """Probability that each odor is present, as a DataFrame aligned on y_ref.
-
-    Works with a scikit-learn model (random forest) and a Keras model (DNN).
-    """
-    X = to_matrix(X)
-
-    if hasattr(model, "predict_proba"):            # scikit-learn : liste de 138 tableaux
-        columns = [
-            p[:, 1] if p.shape[1] == 2 else np.zeros(len(X))   # une seule classe vue : proba = 0
-            for p in model.predict_proba(X)
-        ]
-        proba = np.stack(columns, axis=1)
-    else:                                          # Keras : matrice (n, 138)
-        proba = model.predict(np.asarray(X, dtype="float32"), verbose=0)
+    """Probability of each odor, as a DataFrame aligned on y_ref (GNN, RF or DNN)."""
+    if hasattr(model, "inputs") and len(model.inputs) == 2:     # GNN Keras: X = SMILES
+        proba = model.predict(to_graphs(X), verbose=0)
+    elif hasattr(model, "classes_"):                            # scikit-learn
+        probas = model.predict_proba(to_matrix(X))
+        proba = np.column_stack([
+            p[:, list(c).index(1)] if 1 in c else np.zeros(len(p))
+            for p, c in zip(probas, model.classes_)
+        ])
+    else:                                                       # DNN Keras: X = fingerprints
+        proba = model.predict(to_matrix(X).astype("float32"), verbose=0)
 
     return pd.DataFrame(proba, index=y_ref.index, columns=y_ref.columns)
-
 
 
 def combine_proba(proba_rfc, proba_dnn, w_rf=0.5):
@@ -154,7 +172,7 @@ def odors_main(proba_df, y_ref, df, i, threshold=0.5):
     idx = y_ref.index[i]
     table = pd.DataFrame({
         "proba": proba_df.iloc[i].round(2),
-        "réel": y_ref.iloc[i],
+        "real": y_ref.iloc[i],
     })
     table = table[table["proba"] > threshold].sort_values("proba", ascending=False)
     return {
