@@ -9,6 +9,7 @@ from src.odormap.preprocessing import add_morgan_fp
 from matplotlib.patches import Ellipse
 from scipy.spatial import ConvexHull
 from scipy.stats import gaussian_kde
+import plotly.graph_objects as go
 
 def get_df_index_similar_odors(odor):
     """
@@ -27,7 +28,10 @@ def get_df_index_similar_odors(odor):
     # find close odor with radius defined in load_model
     indices = model.radius_neighbors([odor])
 
-    return X_train, indices[1][0]
+    # molecules names
+    similar_molecules = df["name"].iloc[indices[1][0]]
+
+    return X_train, indices[1][0], similar_molecules
 
 def plot_ellipse(points_2d, label, color=None, n_std=2, alpha=0.25):
     mean = points_2d.mean(axis=0)
@@ -77,110 +81,130 @@ def plot_density_zone(points_2d, label, color=None, mass=0.8, alpha=0.3, grid_si
     plt.plot([], [], color=color, label=label)   # entrée de légende
 
 
-def plot_odor_map(X_2d, query_2d=None, neighbors_2d=None):
+def plot_odor_map(X_2d, query_2d=None, neighbors_2d=None, neighbors_names=None):
+
+    fig = go.Figure()
 
     # Affichage de toutes les molécules
-    plt.figure(figsize=(6, 6))
-    plt.scatter(
-        X_2d[:, 0],
-        X_2d[:, 1],
-        color="lightgray",
-        alpha=0.4,
-        s=20,
-        label="All molecules"
-    )
+    fig.add_trace(go.Scatter(
+        x=X_2d[:, 0],
+        y=X_2d[:, 1],
+        mode="markers",
+        marker=dict(color="lightgray", opacity=0.4, size=6),
+        name="All molecules"
+    ))
 
-    # affichage des 5 voisins
-    plt.scatter(
-        neighbors_2d[:, 0],
-        neighbors_2d[:, 1],
-        color="green",
-        s=50,
-        label="Closest odors"
-    )
+    # Affichage des 5 voisins
+    if neighbors_2d is not None:
+        fig.add_trace(go.Scatter(
+            x=neighbors_2d[:, 0],
+            y=neighbors_2d[:, 1],
+            mode="markers",
+            marker=dict(color="green", size=8),
+            hovertext=neighbors_names.tolist(),
+            hoverinfo="text",
+            textposition="top center",
+            name="Closest odors"
+        ))
 
     if query_2d is not None:
         # Affichage de la molécule requête
-        plt.scatter(
-            query_2d[:, 0],
-            query_2d[:, 1],
-            color="red",
-            s=50,
-            marker="*",
-            label="Requested molecule"
-        )
+        fig.add_trace(go.Scatter(
+            x=query_2d[:, 0],
+            y=query_2d[:, 1],
+            mode="markers",
+            marker=dict(color="red", size=12, symbol="star"),
+            name="Requested molecule"
+        ))
 
         # Relier la requête aux voisins
-        for neighbor in neighbors_2d:
-            plt.plot(
-                [query_2d[0, 0], neighbor[0]],
-                [query_2d[0, 1], neighbor[1]],
-                "k--",
-                alpha=0.3
-        )
+        if neighbors_2d is not None:
+            for neighbor in neighbors_2d:
+                fig.add_trace(go.Scatter(
+                    x=[query_2d[0, 0], neighbor[0]],
+                    y=[query_2d[0, 1], neighbor[1]],
+                    mode="lines",
+                    line=dict(color="black", dash="dash", width=1),
+                    opacity=0.3,
+                    showlegend=False,
+                    hoverinfo="skip"
+                ))
 
-    plt.xlabel("Axis 1")
-    plt.ylabel("Axis 2")
-    plt.title("Closests neighbors in odors space")
-    plt.legend()
-    plt.grid(alpha=0.2)
+    fig.update_layout(
+        width=600,
+        height=600,
+        title="Closests neighbors in odors space",
+        xaxis_title="Axis 1",
+        yaxis_title="Axis 2",
+        template="plotly_white",
+        xaxis=dict(showgrid=True, gridcolor="rgba(0,0,0,0.2)"),
+        yaxis=dict(showgrid=True, gridcolor="rgba(0,0,0,0.2)"),
+    )
 
-    plt.show()
-
+    return fig
 
 def plot_odor_map_3d(X_3d, query_3d=None, neighbors_3d=None):
 
+    fig = go.Figure()
+
     # Affichage de toutes les molécules
-    fig = plt.figure(figsize=(6, 6))
-    ax = fig.add_subplot(111, projection="3d")
+    fig.add_trace(go.Scatter3d(
+        x=X_3d[:, 0],
+        y=X_3d[:, 1],
+        z=X_3d[:, 2],
+        mode="markers",
+        marker=dict(color="lightgray", opacity=0.4, size=3),
+        name="All molecules"
+    ))
 
-    ax.scatter(
-        X_3d[:, 0],
-        X_3d[:, 1],
-        X_3d[:, 2],
-        color="lightgray",
-        alpha=0.4,
-        s=20,
-        label="All molecules"
-    )
-
-    # affichage des 5 voisins
-    ax.scatter(
-        neighbors_3d[:, 0],
-        neighbors_3d[:, 1],
-        neighbors_3d[:, 2],
-        color="green",
-        s=50,
-        label="Closest odors"
-    )
+    # Affichage des 5 voisins
+    if neighbors_3d is not None:
+        fig.add_trace(go.Scatter3d(
+            x=neighbors_3d[:, 0],
+            y=neighbors_3d[:, 1],
+            z=neighbors_3d[:, 2],
+            mode="markers",
+            marker=dict(color="green", size=5),
+            name="Closest odors"
+        ))
 
     if query_3d is not None:
         # Affichage de la molécule requête
-        plt.scatter(
-            query_3d[:, 0],
-            query_3d[:, 1],
-            query_3d[:, 2],
-            color="red",
-            s=50,
-            marker="*",
-            label="Requested molecule"
-        )
+        fig.add_trace(go.Scatter3d(
+            x=query_3d[:, 0],
+            y=query_3d[:, 1],
+            z=query_3d[:, 2],
+            mode="markers",
+            marker=dict(color="red", size=8, symbol="diamond"),
+            name="Requested molecule"
+        ))
 
         # Relier la requête aux voisins
-        for neighbor in neighbors_3d:
-            plt.plot(
-                [query_3d[0, 0], neighbor[0]],
-                [query_3d[0, 1], neighbor[1]],
-                [query_3d[0, 2], neighbor[2]],
-                "k--",
-                alpha=0.3
-            )
+        if neighbors_3d is not None:
+            for neighbor in neighbors_3d:
+                fig.add_trace(go.Scatter3d(
+                    x=[query_3d[0, 0], neighbor[0]],
+                    y=[query_3d[0, 1], neighbor[1]],
+                    z=[query_3d[0, 2], neighbor[2]],
+                    mode="lines",
+                    line=dict(color="rgba(0,0,0,0.3)", dash="dash", width=2),
+                    showlegend=False,
+                    hoverinfo="skip"
+                ))
 
-    plt.title("Closests neighbors in odors space")
-    plt.legend()
-    plt.grid(alpha=0.2)
+    fig.update_layout(
+        width=600,
+        height=600,
+        title="Closests neighbors in odors space",
+        template="plotly_white",
+        scene=dict(
+            xaxis=dict(title="Axis 1", showgrid=True, gridcolor="rgba(0,0,0,0.2)"),
+            yaxis=dict(title="Axis 2", showgrid=True, gridcolor="rgba(0,0,0,0.2)"),
+            zaxis=dict(title="Axis 3", showgrid=True, gridcolor="rgba(0,0,0,0.2)"),
+        ),
+    )
 
-    plt.show()
+    return fig
 
 
 
@@ -189,7 +213,7 @@ def plot_odor_neighboors_on_odor_map(odor, dimension=2, reducer_type="UMAP"):
     odor: binary vector of odors descriptors
     """
     # find df indices of neighbors
-    X_train, indices = get_df_index_similar_odors(odor)
+    X_train, indices, neighbors_names = get_df_index_similar_odors(odor)
 
     # 2D reduction and projection in new coordinates
     if reducer_type=="PCA":
@@ -210,11 +234,13 @@ def plot_odor_neighboors_on_odor_map(odor, dimension=2, reducer_type="UMAP"):
 
     # Affichage de la map
     if dimension == 2:
-        plot_odor_map(X_nd, odor_nd, neighbors_nd)
+        fig = plot_odor_map(X_nd, odor_nd, neighbors_nd, neighbors_names)
     elif dimension == 3:
-        plot_odor_map_3d(X_nd, odor_nd, neighbors_nd)
+        fig = plot_odor_map_3d(X_nd, odor_nd, neighbors_nd)
     else:
         print("dimension must be 2 or 3")
+
+    return fig
 
 
 def plot_odor_neighboors_on_RNN_map(odor, dimension=2, reducer_type="UMAP"):
@@ -254,9 +280,9 @@ def plot_odor_neighboors_on_RNN_map(odor, dimension=2, reducer_type="UMAP"):
 
     # Affichage de la map
     if dimension == 2:
-        plot_odor_map(X_nd, None, neighbors_nd)
+        fig = plot_odor_map(X_nd, None, neighbors_nd)
     elif dimension == 3:
-        plot_odor_map_3d(X_nd, None, neighbors_nd)
+        fig = plot_odor_map_3d(X_nd, None, neighbors_nd)
 
 
 
