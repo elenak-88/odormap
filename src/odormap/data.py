@@ -5,7 +5,7 @@ from sklearn.model_selection import train_test_split
 from odormap.preprocessing import get_odor_labels
 
 SMILES_COL = "nonStereoSMILES"
-DATA_PATH = "../DATA/train_with_name.csv"
+DATA_PATH = "DATA/train_with_name.csv"
 
 def load_gnn_data(path=DATA_PATH, percentile=99.9):
     """Load the dataset, compute max_atoms and drop molecules larger than it.

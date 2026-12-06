@@ -42,7 +42,7 @@ def predict_odor(SMILE_mol: str):
 @app.get("/predict_similar")
 def predict_similar(SMILE_mol: str):
     fig = predict_similar_molecules(model, SMILE_mol)
-    return Response(content=pio.to_json(fig), media_type="application/json")
+    return {"figure": Response(content=pio.to_json(fig), media_type="application/json")}
 
 # @app.get("/odor_map_agent")
 # def query_odor_map_agent(query: str):

@@ -18,7 +18,7 @@ def get_df_index_similar_odors(odor):
     """
 
     # load data
-    df = pd.read_csv("../DATA/train_with_name.csv")
+    df = pd.read_csv("DATA/train_with_name.csv")
     # Dataframe with odors binary vectors (non classification task)
     X_train = df.drop(columns=["nonStereoSMILES", "name", "descriptors"])
 
@@ -249,7 +249,7 @@ def plot_odor_neighboors_on_RNN_map(odor, dimension=2, reducer_type="UMAP"):
     """
 
     # Load data for dnn model
-    df = pd.read_csv("../DATA/train_with_name.csv")
+    df = pd.read_csv("DATA/train_with_name.csv")
     df_morgan = add_morgan_fp(df)
 
     y_train_dnn = df_morgan.copy().drop(columns=["nonStereoSMILES", "morgan", "ROMol", "name", "descriptors"])
@@ -289,7 +289,7 @@ def plot_odor_neighboors_on_RNN_map(odor, dimension=2, reducer_type="UMAP"):
 def plot_odor_map_descriptors(zones=False):
 
     # Load data for dnn model
-    df = pd.read_csv("../DATA/train_with_name.csv")
+    df = pd.read_csv("DATA/train_with_name.csv")
 
     # find df indices of neighbors
     X_train = df.drop(columns=["nonStereoSMILES", "name", "descriptors"])
@@ -351,7 +351,7 @@ def plot_odor_map_descriptors(zones=False):
 def plot_RNN_map_descriptors():
 
     # Load data for dnn model
-    df = pd.read_csv("../DATA/train_with_name.csv")
+    df = pd.read_csv("DATA/train_with_name.csv")
     df_morgan = add_morgan_fp(df)
 
     y_train_dnn = df_morgan.copy().drop(columns=["nonStereoSMILES", "morgan", "ROMol", "name", "descriptors"])
