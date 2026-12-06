@@ -9,7 +9,7 @@ import pandas as pd
 
 from odormap.models import predict_proba_df
 from odormap.preprocessing import add_morgan_fp, get_odor_labels
-from odormap.odor_map import plot_odor_neighboors_on_odor_map
+from odormap.odor_map import plot_odor_neighbors_on_odor_map, plot_odor_neighbors_on_GNN_map, plot_odor_neighbors_on_RNN_map
 
 MODEL_PATH = "models/dnn.joblib" #remplacer par le nom du fichier
 
@@ -108,7 +108,7 @@ def predict_similar_molecules(model, smile):
     odor[odors_index_descriptor] = 1
 
     # plot results
-    fig = plot_odor_neighboors_on_odor_map(odor, dimension=2, reducer_type="UMAP")
+    fig = plot_odor_neighbors_on_odor_map(odor, dimension=2, reducer_type="UMAP")
 
     return fig
 

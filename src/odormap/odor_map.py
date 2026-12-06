@@ -6,10 +6,13 @@ import numpy as np
 import matplotlib.pyplot as plt
 from src.odormap.models import load_model_KN, dnn_fit
 from src.odormap.preprocessing import add_morgan_fp
+from src.odormap.gnn_model import to_graphs
+from src.odormap.data import load_gnn_data
 from matplotlib.patches import Ellipse
 from scipy.spatial import ConvexHull
 from scipy.stats import gaussian_kde
 import plotly.graph_objects as go
+import joblib
 
 def get_df_index_similar_odors(odor):
     """
@@ -208,7 +211,7 @@ def plot_odor_map_3d(X_3d, query_3d=None, neighbors_3d=None):
 
 
 
-def plot_odor_neighboors_on_odor_map(odor, dimension=2, reducer_type="UMAP"):
+def plot_odor_neighbors_on_odor_map(odor, dimension=2, reducer_type="UMAP"):
     """plot odors map with close neighboors of the input
     odor: binary vector of odors descriptors
     """
@@ -243,9 +246,12 @@ def plot_odor_neighboors_on_odor_map(odor, dimension=2, reducer_type="UMAP"):
     return fig
 
 
-def plot_odor_neighboors_on_RNN_map(odor, dimension=2, reducer_type="UMAP"):
+def plot_odor_neighbors_on_RNN_map(odor, dimension=2, reducer_type="UMAP"):
     """plot odors map with close neighboors of the input
     odor: binary vector of odors descriptors
+    model: model from models folder
+    dimension: 2 or 3
+    reducer: UMAP or PCA
     """
 
     # Load data for dnn model
@@ -255,9 +261,8 @@ def plot_odor_neighboors_on_RNN_map(odor, dimension=2, reducer_type="UMAP"):
     y_train_dnn = df_morgan.copy().drop(columns=["nonStereoSMILES", "morgan", "ROMol", "name", "descriptors"])
     X_train_dnn = df_morgan.copy()["morgan"]
 
-    model = dnn_fit(X_train_dnn, y_train_dnn, epochs=100, batch_size=64, seed=42)
-
     # Get last layer before output
+    # DNN
     embedder = keras.Sequential(model.layers[:3])
     embedder.build((None, model.input_shape[1]))
 
@@ -272,7 +277,7 @@ def plot_odor_neighboors_on_RNN_map(odor, dimension=2, reducer_type="UMAP"):
 
     # Projection du dataset
     # find df indices of neighbors
-    _, indices = get_df_index_similar_odors(odor)
+    _, indices, neighbors_names = get_df_index_similar_odors(odor)
     X_nd = reducer.fit_transform(Z)
 
     # Coordonnées des voisins
@@ -280,9 +285,64 @@ def plot_odor_neighboors_on_RNN_map(odor, dimension=2, reducer_type="UMAP"):
 
     # Affichage de la map
     if dimension == 2:
-        fig = plot_odor_map(X_nd, None, neighbors_nd)
+        fig = plot_odor_map(X_nd, None, neighbors_nd, neighbors_names)
     elif dimension == 3:
         fig = plot_odor_map_3d(X_nd, None, neighbors_nd)
+    else:
+        print("dimension must be 2 or 3")
+
+    return fig
+
+
+def plot_odor_neighbors_on_GNN_map(odor, dimension=2, reducer_type="UMAP"):
+    """plot odors map with close neighboors of the input
+    odor: binary vector of odors descriptors
+    model: model from models folder
+    dimension: 2 or 3
+    reducer: UMAP or PCA
+    """
+
+    # Load data for dnn model
+    df_gnn, MAX_ATOMS = load_gnn_data()
+
+    y_train_gnn = df_gnn.copy().drop(columns=["name", "descriptors"])
+    X_train_gnn = df_gnn.copy()["nonStereoSMILES"]
+
+    # Get last layer before output
+
+    # GNN
+    model = joblib.load("models/gnn_model.joblib")
+    embedder = keras.Model(
+        inputs=model.inputs,
+        outputs=model.layers[20].output,   # dropout_108, ou model.layers[-2].output
+        )
+
+    Z = embedder.predict(to_graphs(X_train_gnn), verbose=0) # (n, 256)
+
+    if reducer_type=="PCA":
+        reducer = PCA(n_components=dimension)
+    elif reducer_type=="UMAP":
+        reducer = umap.UMAP(n_components=dimension, metric="cosine", random_state=42)
+    else:
+        print("reducer type can be 'UMAP' or 'PCA', default is UMAP")
+
+    # Projection du dataset
+    # find df indices of neighbors
+    _, indices, neighbors_names = get_df_index_similar_odors(odor)
+    X_nd = reducer.fit_transform(Z)
+
+    # Coordonnées des voisins
+    neighbors_nd = X_nd[indices]
+
+    # Affichage de la map
+    if dimension == 2:
+        fig = plot_odor_map(X_nd, None, neighbors_nd, neighbors_names)
+    elif dimension == 3:
+        fig = plot_odor_map_3d(X_nd, None, neighbors_nd)
+    else:
+        print("dimension must be 2 or 3")
+
+    return fig
 
 
 
