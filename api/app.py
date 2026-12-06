@@ -5,10 +5,12 @@ import os
 
 import pandas as pd
 import joblib
+import plotly.io as pio
 from fastapi import FastAPI
+from fastapi.responses import Response
 ## import necessery functions from src.odormap (load_model, predict...)
-from odormap.predict import predict
-from odormap.agent import odor_map_agent, baseline_agent
+from odormap.predict import predict, predict_similar_molecules
+# from odormap.agent import odor_map_agent, baseline_agent
 
 
 # FastAPI instance
@@ -37,13 +39,17 @@ def predict_odor(SMILE_mol: str):
     y_pred = predict(model, SMILE_mol)
     return {"prediction": y_pred}
 
+@app.get("/predict_similar")
+def predict_similar(SMILE_mol: str):
+    fig = predict_similar_molecules(model, SMILE_mol)
+    return Response(content=pio.to_json(fig), media_type="application/json")
 
-@app.get("/odor_map_agent")
-def query_odor_map_agent(query: str):
-    response = odor_map_agent.invoke({"messages": query})
-    return response
+# @app.get("/odor_map_agent")
+# def query_odor_map_agent(query: str):
+#     response = odor_map_agent.invoke({"messages": query})
+#     return response
 
-@app.get("/base_line_agent")
-def query_base_line_agent(query: str):
-    response = baseline_agent.invoke({"messages": query})
-    return response
+# @app.get("/base_line_agent")
+# def query_base_line_agent(query: str):
+#     response = baseline_agent.invoke({"messages": query})
+#     return response
