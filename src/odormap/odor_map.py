@@ -9,9 +9,12 @@ from src.odormap.preprocessing import add_morgan_fp
 from src.odormap.gnn_model import to_graphs
 from src.odormap.data import load_gnn_data
 from matplotlib.patches import Ellipse
+import matplotlib
+matplotlib.use("Agg")
 from scipy.spatial import ConvexHull
 from scipy.stats import gaussian_kde
 import plotly.graph_objects as go
+from matplotlib.colors import to_rgb
 import joblib
 
 # Palette ODORMAP (estimée depuis la capture)
@@ -25,6 +28,19 @@ PALETTE = {
     "bg_plot":   "#FAF6FD",  # fond du graphique
     "grid":      "rgba(107, 53, 176, 0.12)",
 }
+
+ODOR_COLORS = [
+    "#2E0F3D",  # prune profond
+    # "#5B2A86",  # violet soutenu
+    "#A26ACD",  # violet vif
+    # "#C231CD",  # orchidée
+    "#E63F9E",  # magenta
+    # "#FF5A5F",  # rouge corail
+    "#F87A2C",  # orange vif
+    "#FFD685",  # jaune ambré
+    "#84C69B",  # vert sauge (rupture visuelle)
+    "#4D9DE0",  # bleu clair (rupture visuelle)
+]
 
 def get_df_index_similar_odors(odor):
     """
@@ -76,86 +92,122 @@ def plot_zone(points_2d, label, color=None, alpha=0.25):
     plt.gca().add_patch(poly)
 
 
-def plot_density_zone(points_2d, label, color=None, mass=0.8, alpha=0.3, grid_size=200):
-    kde = gaussian_kde(points_2d.T)
+# def plot_density_zone(points_2d, label, color=None, mass=0.8, alpha=0.3, grid_size=200):
+#     kde = gaussian_kde(points_2d.T)
 
-    # grille couvrant les points avec une marge
+#     # grille couvrant les points avec une marge
+#     pad = 0.2 * (points_2d.max(axis=0) - points_2d.min(axis=0))
+#     xmin, ymin = points_2d.min(axis=0) - pad
+#     xmax, ymax = points_2d.max(axis=0) + pad
+#     xx, yy = np.meshgrid(np.linspace(xmin, xmax, grid_size),
+#                          np.linspace(ymin, ymax, grid_size))
+#     zz = kde(np.vstack([xx.ravel(), yy.ravel()])).reshape(xx.shape)
+
+#     # seuil de densité tel que `mass` des points soient au-dessus
+#     dens_at_points = kde(points_2d.T)
+#     level = np.quantile(dens_at_points, 1 - mass)
+
+#     plt.contourf(xx, yy, zz, levels=[level, zz.max()], colors=[color], alpha=alpha)
+#     plt.contour(xx, yy, zz, levels=[level], colors=[color], linewidths=1.5)
+#     plt.plot([], [], color=color, label=label)   # entrée de légende
+
+def _rgba(color, a):
+    r, g, b = (int(255 * c) for c in to_rgb(color))
+    return f"rgba({r},{g},{b},{a})"
+
+
+
+def plot_density_zone(fig, points_2d, label, color="#C2308F",
+                      mass=0.8, alpha=0.3, grid_size=200):
+    kde = gaussian_kde(points_2d.T)
     pad = 0.2 * (points_2d.max(axis=0) - points_2d.min(axis=0))
     xmin, ymin = points_2d.min(axis=0) - pad
     xmax, ymax = points_2d.max(axis=0) + pad
-    xx, yy = np.meshgrid(np.linspace(xmin, xmax, grid_size),
-                         np.linspace(ymin, ymax, grid_size))
+    x = np.linspace(xmin, xmax, grid_size)
+    y = np.linspace(ymin, ymax, grid_size)
+    xx, yy = np.meshgrid(x, y)
     zz = kde(np.vstack([xx.ravel(), yy.ravel()])).reshape(xx.shape)
+    level = float(np.quantile(kde(points_2d.T), 1 - mass))
 
-    # seuil de densité tel que `mass` des points soient au-dessus
-    dens_at_points = kde(points_2d.T)
-    level = np.quantile(dens_at_points, 1 - mass)
+    # extraction des polygones du contour (sans rien afficher)
+    fig_tmp, ax = plt.subplots()
+    cs = ax.contour(xx, yy, zz, levels=[level])
+    paths = cs.get_paths() if hasattr(cs, "get_paths") else cs.collections[0].get_paths()
+    plt.close(fig_tmp)
 
-    plt.contourf(xx, yy, zz, levels=[level, zz.max()], colors=[color], alpha=alpha)
-    plt.contour(xx, yy, zz, levels=[level], colors=[color], linewidths=1.5)
-    plt.plot([], [], color=color, label=label)   # entrée de légende
+    first = True
+    for path in paths:
+        for poly in path.to_polygons():
+            fig.add_trace(go.Scatter(
+                x=poly[:, 0], y=poly[:, 1],
+                mode="lines",
+                fill="toself",
+                fillcolor=_rgba(color, alpha),
+                line=dict(color=color, width=1.5),
+                name=label,
+                legendgroup=label,
+                showlegend=first,
+                hoverinfo="skip",
+            ))
+            first = False
+    return fig
 
+# def plot_density_zone(fig, points_2d, label, color="#C2308F",
+#                       mass=0.8, alpha=0.3, grid_size=200):
+#     kde = gaussian_kde(points_2d.T)
 
-# def plot_odor_map(X_2d, query_2d=None, neighbors_2d=None, neighbors_names=None):
+#     # grille couvrant les points avec une marge
+#     pad = 0.2 * (points_2d.max(axis=0) - points_2d.min(axis=0))
+#     xmin, ymin = points_2d.min(axis=0) - pad
+#     xmax, ymax = points_2d.max(axis=0) + pad
+#     x = np.linspace(xmin, xmax, grid_size)
+#     y = np.linspace(ymin, ymax, grid_size)
+#     xx, yy = np.meshgrid(x, y)
+#     zz = kde(np.vstack([xx.ravel(), yy.ravel()])).reshape(xx.shape)
 
-#     fig = go.Figure()
+#     # seuil de densité tel que `mass` des points soient au-dessus
+#     dens_at_points = kde(points_2d.T)
+#     level = float(np.quantile(dens_at_points, 1 - mass))
+#     zmax = float(zz.max())
 
-#     # Affichage de toutes les molécules
-#     fig.add_trace(go.Scatter(
-#         x=X_2d[:, 0],
-#         y=X_2d[:, 1],
-#         mode="markers",
-#         marker=dict(color="lightgray", opacity=0.4, size=6),
-#         name="All molecules"
+#     transparent = _rgba(color, 0)
+#     fill = _rgba(color, alpha)
+#     t = level / zmax  # position du seuil dans [0, 1]
+
+#     # Équivalent de plt.contourf : zone remplie entre `level` et zz.max()
+#     fig.add_trace(go.Contour(
+#         x=x, y=y, z=zz,
+#         zmin=0, zmax=zmax,
+#         contours=dict(coloring="fill", start=level, end=zmax,
+#                       size=zmax - level, showlines=False),
+#         colorscale=[[0, transparent], [max(t - 1e-6, 0), transparent],
+#                     [t, fill], [1, fill]],
+#         showscale=False,
+#         hoverinfo="skip",
+#         showlegend=False,
+#         legendgroup=label,
 #     ))
 
-#     # Affichage des 5 voisins
-#     if neighbors_2d is not None:
-#         fig.add_trace(go.Scatter(
-#             x=neighbors_2d[:, 0],
-#             y=neighbors_2d[:, 1],
-#             mode="markers",
-#             marker=dict(color="green", size=8),
-#             hovertext=neighbors_names.tolist(),
-#             hoverinfo="text",
-#             textposition="top center",
-#             name="Closest odors"
-#         ))
+#     # Équivalent de plt.contour : trait du contour
+#     fig.add_trace(go.Contour(
+#         x=x, y=y, z=zz,
+#         contours=dict(coloring="lines", start=level, end=level, size=1),
+#         line=dict(color=color, width=1.5),
+#         colorscale=[[0, color], [1, color]],
+#         showscale=False,
+#         hoverinfo="skip",
+#         showlegend=False,
+#         legendgroup=label,
+#     ))
 
-#     if query_2d is not None:
-#         # Affichage de la molécule requête
-#         fig.add_trace(go.Scatter(
-#             x=query_2d[:, 0],
-#             y=query_2d[:, 1],
-#             mode="markers",
-#             marker=dict(color="red", size=12, symbol="star"),
-#             name="Requested molecule"
-#         ))
-
-#         # Relier la requête aux voisins
-#         if neighbors_2d is not None:
-#             for neighbor in neighbors_2d:
-#                 fig.add_trace(go.Scatter(
-#                     x=[query_2d[0, 0], neighbor[0]],
-#                     y=[query_2d[0, 1], neighbor[1]],
-#                     mode="lines",
-#                     line=dict(color="black", dash="dash", width=1),
-#                     opacity=0.3,
-#                     showlegend=False,
-#                     hoverinfo="skip"
-#                 ))
-
-#     fig.update_layout(
-#         width=600,
-#         height=600,
-#         title="Closests neighbors in odors space",
-#         xaxis_title="Axis 1",
-#         yaxis_title="Axis 2",
-#         template="plotly_white",
-#         xaxis=dict(showgrid=True, gridcolor="rgba(0,0,0,0.2)"),
-#         yaxis=dict(showgrid=True, gridcolor="rgba(0,0,0,0.2)"),
-#     )
-
+#     # Équivalent de plt.plot([], [], label=label) : entrée de légende
+#     fig.add_trace(go.Scatter(
+#         x=[None], y=[None],
+#         mode="lines",
+#         line=dict(color=color, width=3),
+#         name=label,
+#         legendgroup=label,
+#     ))
 #     return fig
 
 def plot_odor_map(X_2d, query_2d=None, neighbors_2d=None, neighbors_names=None):
@@ -455,66 +507,111 @@ def plot_odor_neighbors_on_GNN_map(odor, dimension=2, reducer_type="UMAP"):
 
 
 
-def plot_odor_map_descriptors(zones=False):
+def plot_odor_map_descriptors(reducer, scatter=True, zones=False):
 
     # Load data for dnn model
-    df = pd.read_csv("DATA/train_with_name.csv")
+    df = pd.read_csv("DATA/full_data_with_name.csv")
 
     # find df indices of neighbors
     X_train = df.drop(columns=["nonStereoSMILES", "name", "descriptors"])
 
-    reducer = umap.UMAP(n_components=2, metric="cosine", random_state=42)
+    # reducer = joblib.load("models/reducer_PCA_umap.joblib")
 
     # Affichage de toutes les molécules
-    X_2d = reducer.fit_transform(X_train) # y_train_dnn is equivalent to X_train for KNeighboors model (odors descriptors)
-    plt.figure(figsize=(6, 6))
-    plt.scatter(
-        X_2d[:, 0],
-        X_2d[:, 1],
-        color="lightgray",
-        alpha=0.4,
-        s=20,
-        label="All molecules"
-    )
+    X_2d = reducer.transform(X_train)
+
+    fig = go.Figure()
+    # Toutes les molécules
+    fig.add_trace(go.Scatter(
+        x=X_2d[:, 0],
+        y=X_2d[:, 1],
+        mode="markers",
+        marker=dict(color=PALETTE["lavender"], opacity=0.55, size=6),
+        name="All molecules",
+        hoverinfo="skip",
+    ))
 
 
     # get most commons odors ( gives: ['fruity', 'green', 'sweet', 'floral', 'herbal', 'woody', 'fatty',
     #   'fresh', 'waxy', 'spicy', 'sulfurous', 'oily', 'tropical', 'citrus',
     #   'nutty', 'earthy', 'rose', 'meaty', 'apple', 'vegetable'])
-    descriptors = df.drop(columns=["nonStereoSMILES", "name", "descriptors"]).sum(axis=0).sort_values(ascending=False).head(3).index
+    descriptors = df.drop(columns=["nonStereoSMILES", "name", "descriptors"]).sum(axis=0).sort_values(ascending=False).iloc[[0,1,3,5,6,9,10]].index
 
     descriptors_all = df.drop(columns=["nonStereoSMILES", "name", "descriptors"]).columns
 
-    colors = plt.cm.tab10.colors
+
     for i, descriptor in enumerate(descriptors):  # dict {nom: array (n,2)}
         index = list(descriptors_all).index(descriptor)
         odor = np.zeros(len(descriptors_all))
         odor[index] = 1
 
         # get closest molecule to this single descriptor
-        _, indices = get_df_index_similar_odors(odor)
+        _, indices, neighbors_names = get_df_index_similar_odors(odor)
 
         # Projection de la molécule requête
         descriptor_2d = X_2d[indices]
 
         # affichage des 5 voisins
-        plt.scatter(
-            descriptor_2d[:, 0],
-            descriptor_2d[:, 1],
-            s=10,
-            label=descriptor
-        )
         if zones:
-            plot_density_zone(descriptor_2d, label=descriptor, color=colors[i % 10], mass=0.5, grid_size=400)
+            fig = plot_density_zone(fig, descriptor_2d, label=descriptor, color=ODOR_COLORS[i % len(ODOR_COLORS)], mass=0.5, grid_size=400)
+
+        if scatter:
+            fig.add_trace(go.Scatter(
+                        x=descriptor_2d[:, 0],
+                        y=descriptor_2d[:, 1],
+                        mode="markers",
+                        marker=dict(
+                            color=ODOR_COLORS[i % len(ODOR_COLORS)],
+                            size=10,
+                            line=dict(color=PALETTE["plum"], width=1),
+                        ),
+                        hovertext=neighbors_names.tolist(),
+                        hoverinfo="text",
+                        showlegend=False
+                    ))
 
 
-    plt.xlabel("Axis 1")
-    plt.ylabel("Axis 2")
-    plt.title("Voisins les plus proches dans l'espace des odeurs")
-    plt.legend()
-    plt.grid(alpha=0.2)
+    # fig.update_xaxes(range=[-20, 8])
+    fig.update_xaxes(showticklabels=False)
+    fig.update_yaxes(showticklabels=False)
 
-    plt.show()
+    fig.update_layout(
+            width=700,
+            height=700,
+            # title=dict(
+            #     x=0.5,
+            #     xanchor="center",
+            #     text="ODOR MAP",
+            #     font=dict(color=PALETTE["plum"], size=18),
+            # ),
+            xaxis_title=None,
+            yaxis_title=None,
+            template="plotly_white",
+            paper_bgcolor="rgba(0,0,0,0)",
+            plot_bgcolor=PALETTE["bg_plot"],
+            font=dict(color=PALETTE["plum"]),
+            xaxis=dict(showgrid=True, gridcolor=PALETTE["grid"],
+                       zeroline=False, linecolor=PALETTE["grid"]),
+            yaxis=dict(showgrid=True, gridcolor=PALETTE["grid"],
+                       zeroline=False, linecolor=PALETTE["grid"]),
+            legend=dict(
+                x=0.8,
+                y=0.98,
+                xanchor="left",
+                yanchor="top",
+                bgcolor="rgba(255,255,255,0.75)",
+                bordercolor=PALETTE["grid"],
+                borderwidth=1,
+            ),
+            hoverlabel=dict(
+                bgcolor=PALETTE["plum"],
+                font=dict(color="white"),
+                bordercolor=PALETTE["purple"],
+            ),
+        )
+
+
+    return fig
 
 
 def plot_RNN_map_descriptors():
@@ -602,7 +699,7 @@ def save_PCA(n_dimensions=2):
     joblib.dump(reducer, "models/reducer_pca.joblib")
 
 
-def save_UMAP(n_dimensions=2):
+def save_reducer_odor(n_dimensions=2):
 
     # load data
     df = pd.read_csv("DATA/full_data_with_name.csv")
@@ -611,9 +708,40 @@ def save_UMAP(n_dimensions=2):
 
     # nD reduction and projection in new coordinates
     reducer = umap.UMAP(n_components=n_dimensions, metric="cosine", random_state=42)
+    # reducer = PCA(n_components=n_dimensions)
 
     # Toutes les molécules dans les coordonnées du PCA
     X_nd = reducer.fit_transform(X_train)
 
     # 2. Sauvegarde dans un fichier
-    joblib.dump(reducer, "models/reducer_umap.joblib")
+    joblib.dump(reducer, "models/reducer_odor_umap.joblib")
+
+
+def save_reducer_GNN(n_dimensions=2):
+
+    # Load data for dnn model
+    df_gnn, MAX_ATOMS = load_gnn_data()
+
+    y_train_gnn = df_gnn.copy().drop(columns=["name", "descriptors"])
+    X_train_gnn = df_gnn.copy()["nonStereoSMILES"]
+
+    # Get last layer before output
+
+    # GNN
+    model = joblib.load("models/gnn_model.joblib")
+    embedder = keras.Model(
+        inputs=model.inputs,
+        outputs=model.layers[20].output,   # dropout_108, ou model.layers[-2].output
+        )
+
+    Z = embedder.predict(to_graphs(X_train_gnn), verbose=0) # (n, 256)
+
+    # nD reduction and projection in new coordinates
+    reducer = umap.UMAP(n_components=n_dimensions, metric="cosine", random_state=42)
+    # reducer = PCA(n_components=n_dimensions)
+
+    # Toutes les molécules dans les coordonnées du PCA
+    X_nd = reducer.fit_transform(Z)
+
+    # 2. Sauvegarde dans un fichier
+    joblib.dump(reducer, "models/reducer_GNN_umap.joblib")
