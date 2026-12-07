@@ -5,106 +5,31 @@ from typing import Literal
 import requests
 import joblib
 from odormap.predict import predict
-from odormap.preprocessing import name_to_smiles
+from odormap.preprocessing import name_to_smiles, get_odor_labels
+import json
+
 
 raw_data_with_name = pd.read_csv("DATA/full_data_with_name.csv")
 
 
 
-dnn_model = joblib.load("models/dnn_model.joblib")
+gnn_model = joblib.load("models/gnn_model.joblib")
 
-odor_columns = [
-    'alcoholic', 'aldehydic', 'alliaceous', 'almond', 'amber', 'animal',
-    'anisic', 'apple', 'apricot', 'aromatic', 'balsamic', 'banana',
-    'beefy', 'bergamot', 'berry', 'bitter', 'black currant', 'brandy',
-    'burnt', 'buttery', 'cabbage', 'camphoreous', 'caramellic', 'cedar',
-    'celery', 'chamomile', 'cheesy', 'cherry', 'chocolate', 'cinnamon',
-    'citrus', 'clean', 'clove', 'cocoa', 'coconut', 'coffee',
-    'cognac', 'cooked', 'cooling', 'cortex', 'coumarinic', 'creamy',
-    'cucumber', 'dairy', 'dry', 'earthy', 'ethereal', 'fatty',
-    'fermented', 'fishy', 'floral', 'fresh', 'fruit skin', 'fruity',
-    'garlic', 'gassy', 'geranium', 'grape', 'grapefruit', 'grassy',
-    'green', 'hawthorn', 'hay', 'hazelnut', 'herbal', 'honey',
-    'hyacinth', 'jasmin', 'juicy', 'ketonic', 'lactonic', 'lavender',
-    'leafy', 'leathery', 'lemon', 'lily', 'malty', 'meaty',
-    'medicinal', 'melon', 'metallic', 'milky', 'mint', 'muguet',
-    'mushroom', 'musk', 'musty', 'natural', 'nutty', 'odorless',
-    'oily', 'onion', 'orange', 'orangeflower', 'orris', 'ozone',
-    'peach', 'pear', 'phenolic', 'pine', 'pineapple', 'plum',
-    'popcorn', 'potato', 'powdery', 'pungent', 'radish', 'raspberry',
-    'ripe', 'roasted', 'rose', 'rummy', 'sandalwood', 'savory',
-    'sharp', 'smoky', 'soapy', 'solvent', 'sour', 'spicy',
-    'strawberry', 'sulfurous', 'sweaty', 'sweet', 'tea', 'terpenic',
-    'tobacco', 'tomato', 'tropical', 'vanilla', 'vegetable', 'vetiver',
-    'violet', 'warm', 'waxy', 'weedy', 'winey', 'woody',
-]
+
+odor_columns = get_odor_labels()
+Odor = Literal[*odor_columns]
 
 
 @tool(parse_docstring=True)
-def find_molecules_from_smells(smells:list[Literal[
-    'alcoholic', 'aldehydic', 'alliaceous', 'almond', 'amber', 'animal',
-    'anisic', 'apple', 'apricot', 'aromatic', 'balsamic', 'banana',
-    'beefy', 'bergamot', 'berry', 'bitter', 'black currant', 'brandy',
-    'burnt', 'buttery', 'cabbage', 'camphoreous', 'caramellic', 'cedar',
-    'celery', 'chamomile', 'cheesy', 'cherry', 'chocolate', 'cinnamon',
-    'citrus', 'clean', 'clove', 'cocoa', 'coconut', 'coffee',
-    'cognac', 'cooked', 'cooling', 'cortex', 'coumarinic', 'creamy',
-    'cucumber', 'dairy', 'dry', 'earthy', 'ethereal', 'fatty',
-    'fermented', 'fishy', 'floral', 'fresh', 'fruit skin', 'fruity',
-    'garlic', 'gassy', 'geranium', 'grape', 'grapefruit', 'grassy',
-    'green', 'hawthorn', 'hay', 'hazelnut', 'herbal', 'honey',
-    'hyacinth', 'jasmin', 'juicy', 'ketonic', 'lactonic', 'lavender',
-    'leafy', 'leathery', 'lemon', 'lily', 'malty', 'meaty',
-    'medicinal', 'melon', 'metallic', 'milky', 'mint', 'muguet',
-    'mushroom', 'musk', 'musty', 'natural', 'nutty', 'odorless',
-    'oily', 'onion', 'orange', 'orangeflower', 'orris', 'ozone',
-    'peach', 'pear', 'phenolic', 'pine', 'pineapple', 'plum',
-    'popcorn', 'potato', 'powdery', 'pungent', 'radish', 'raspberry',
-    'ripe', 'roasted', 'rose', 'rummy', 'sandalwood', 'savory',
-    'sharp', 'smoky', 'soapy', 'solvent', 'sour', 'spicy',
-    'strawberry', 'sulfurous', 'sweaty', 'sweet', 'tea', 'terpenic',
-    'tobacco', 'tomato', 'tropical', 'vanilla', 'vegetable', 'vetiver',
-    'violet', 'warm', 'waxy', 'weedy', 'winey', 'woody',
-]] = []):
+def find_molecules_from_smells(smells: list[Odor] = []):
 
-    """
-    Returns top 5 molecules matching the requested odor descriptors.
+    """Find molecules matching the user's odor description.
 
     Args:
-
-        smells: A list of comma seperated string values, that would be used for search. Each string represents a smell.
-        example call : find_molecules_from_smells(["apple", "fruity"])
-        NO SPACES ALLOWED BETWEEN SMELLS. THIS IS NOT ALLOWED : ['green apple']
-        THIS FUNCTION DOESN'T TAKE DICTIONARIES
-    Note:
-        our avaialble smells are only one word smells/odors. no combinations.
-        Any smells you are given should be translated to the avaiable odors here :
-
-            ['alcoholic', 'aldehydic', 'alliaceous', 'almond', 'amber', 'animal',
-            'anisic', 'apple', 'apricot', 'aromatic', 'balsamic', 'banana',
-            'beefy', 'bergamot', 'berry', 'bitter', 'black currant', 'brandy',
-            'burnt', 'buttery', 'cabbage', 'camphoreous', 'caramellic', 'cedar',
-            'celery', 'chamomile', 'cheesy', 'cherry', 'chocolate', 'cinnamon',
-            'citrus', 'clean', 'clove', 'cocoa', 'coconut', 'coffee',
-            'cognac', 'cooked', 'cooling', 'cortex', 'coumarinic', 'creamy',
-            'cucumber', 'dairy', 'dry', 'earthy', 'ethereal', 'fatty',
-            'fermented', 'fishy', 'floral', 'fresh', 'fruit skin', 'fruity',
-            'garlic', 'gassy', 'geranium', 'grape', 'grapefruit', 'grassy',
-            'green', 'hawthorn', 'hay', 'hazelnut', 'herbal', 'honey',
-            'hyacinth', 'jasmin', 'juicy', 'ketonic', 'lactonic', 'lavender',
-            'leafy', 'leathery', 'lemon', 'lily', 'malty', 'meaty',
-            'medicinal', 'melon', 'metallic', 'milky', 'mint', 'muguet',
-            'mushroom', 'musk', 'musty', 'natural', 'nutty', 'odorless',
-            'oily', 'onion', 'orange', 'orangeflower', 'orris', 'ozone',
-            'peach', 'pear', 'phenolic', 'pine', 'pineapple', 'plum',
-            'popcorn', 'potato', 'powdery', 'pungent', 'radish', 'raspberry',
-            'ripe', 'roasted', 'rose', 'rummy', 'sandalwood', 'savory',
-            'sharp', 'smoky', 'soapy', 'solvent', 'sour', 'spicy',
-            'strawberry', 'sulfurous', 'sweaty', 'sweet', 'tea', 'terpenic',
-            'tobacco', 'tomato', 'tropical', 'vanilla', 'vegetable', 'vetiver',
-            'violet', 'warm', 'waxy', 'weedy', 'winey', 'woody']
-
-        IF REQUESTED ODORS ARE NOT IN THIS LIST, FIND THE MOST CLOSE TO THEM!
+        smells: Copy each list item exactly from the allowed odor labels.
+            For "green apple", pass ["green", "apple"].
+            For "fruity green apple", pass ["fruity", "green", "apple"].
+            Keep "black currant" together because it is an allowed label.
     """
 
     df = raw_data_with_name
@@ -145,12 +70,12 @@ def find_molecules_from_smells(smells:list[Literal[
 
 
 @tool(parse_docstring=True)
-def smiles_to_name(string: str):
+def smiles_to_name(smiles: str):
     """Look up a molecule's PubChem title from its SMILES structure.
     DOESN'T NEED TO BE AN ODOR MOLCULE!
 
     Args:
-        string: The molecule's SMILES string.
+        smiles: The molecule's SMILES string.
 
     Returns:
         the name or title of the molecule from it's SMILES structure.
@@ -158,45 +83,93 @@ def smiles_to_name(string: str):
 
     url = f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/property/Title/TXT"
 
-    response = requests.get(url, params={"smiles":string})
+    response = requests.get(url, params={"smiles":smiles})
 
     return (str(response.content)[2:-3])
 
+
+def get_similar_molecules(smiles: str):
+    url = "https://odor-map-api-1034826140933.europe-west1.run.app/predict_similar"
+
+    response = requests.get(url, params={"SMILE_mol": smiles}, timeout=120)
+    response.raise_for_status()
+    result = response.json()
+
+    return json.dumps(result["closest_molecules"]), result["figure"]
+
+
+@tool(response_format="content_and_artifact")
+def similar_molecules_from_smiles(smiles: str):
+    """Find molecules with similar predicted odors using a SMILES string."""
+    return get_similar_molecules(smiles)
+
+
+@tool(response_format="content_and_artifact")
+def similar_molecules_from_name(name: str):
+    """Find molecules with similar predicted odors using a molecule name."""
+    smiles = name_to_smiles(name)
+    return get_similar_molecules(smiles)
+
+
 @tool(parse_docstring=True)
-def similar_molecules(string:str):
-    """
-    Look up similiar molecules to the one asked about from it's odors
-
-    Args:
-        string: The molecule's SMILES string
-
-    """
-
-
-
-    return
-
-@tool(parse_docstring=True)
-def find_odors_from_smiles(string:str):
+def find_odors_from_smiles(smiles:str):
 
     """Predict the five most likely odor descriptors for a molecule using the DNN model.
 
     Args:
-        string: A SMILES structure
+        smiles: A SMILES structure
     """
-    predictions = predict(model=dnn_model, smiles=string, threshold= 0.2)
+    predictions = predict(model=gnn_model, smiles=smiles, threshold= 0.2)
 
     return predictions
 
 @tool(parse_docstring=True)
-def find_odors_from_molecule_name(string:str):
+def find_odors_from_molecule_name(name:str):
     """Predict the five most likely odor descriptors for a molecule using the DNN model.
 
     Args:
-        string: A name of the molecule.
+        name: A name of the molecule.
     """
-    string = name_to_smiles(string)
+    smiles = name_to_smiles(name)
 
-    predictions = predict(model=dnn_model, smiles=string, threshold= 0.2)
+    predictions = predict(model=gnn_model, smiles=smiles, threshold= 0.2)
 
     return predictions
+
+@tool(response_format="content_and_artifact")
+def find_all(string: str, input_type: Literal["name", "smiles"] = "name"):
+    """Get a molecule's name, SMILES, predicted odors, and closest odor neighbors.
+
+    Use this when the user asks for multiple details about one molecule.
+    Set input_type to 'name' for a molecule name or 'smiles' for a SMILES string.
+    """
+    string = string.strip()
+
+    if input_type == "name":
+        name = string
+        smiles = name_to_smiles(name)
+        if not smiles:
+            return f"Could not find a SMILES structure for {name}.", None
+        smiles = smiles.strip()
+    else:
+        smiles = string
+        name = smiles_to_name.invoke({"smiles": smiles})
+
+    predictions = predict(model=gnn_model, smiles=smiles, threshold=0.2)
+
+    neighbors_json, figure = get_similar_molecules(smiles)
+    neighbors = json.loads(neighbors_json)
+
+    closest = []
+    for molecule in neighbors:
+        if molecule.strip().casefold() != name.strip().casefold():
+            closest.append(molecule)
+
+    result = {
+        "name": name,
+        "smiles": smiles,
+        "predicted_odors": predictions["odors"],
+        "closest_molecules": closest[:5],
+    }
+
+    return json.dumps(result), figure
