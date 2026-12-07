@@ -12,6 +12,7 @@ from fastapi.responses import Response
 ## import necessery functions from src.odormap (load_model, predict...)
 from odormap.predict import predict, predict_similar_molecules
 from odormap.agent import odor_map_agent, baseline_agent
+from odormap.molecule_card import molecule_card
 
 
 # FastAPI instance
@@ -58,3 +59,8 @@ def query_odor_map_agent(query: str):
 def query_base_line_agent(query: str):
     response = baseline_agent.invoke({"messages": query})
     return response
+
+
+@app.get("/molecule_card")
+def get_molecule_card(SMILE_mol: str):
+    return molecule_card(app.state.model, SMILE_mol)
