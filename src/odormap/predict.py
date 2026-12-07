@@ -108,9 +108,9 @@ def predict_similar_molecules(model, smile):
     odor[odors_index_descriptor] = 1
 
     # plot results
-    fig = plot_odor_neighbors_on_odor_map(odor, dimension=2, reducer_type="UMAP")
+    fig, molecules_list = plot_odor_neighbors_on_odor_map(odor, dimension=2, reducer_type="UMAP")
 
-    return fig
+    return fig, list(molecules_list)
 
 if __name__ == "__main__":
     model = load_model()
