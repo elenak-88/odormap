@@ -22,4 +22,6 @@ docker_push:
 ggc_deploy:
 	gcloud run deploy \
 		--image ${GAR_IMAGE_NAME}:prod \
-		--region ${GCP_REGION}
+		--region ${GCP_REGION}\
+		--memory 4Gi\
+		--cpu 2

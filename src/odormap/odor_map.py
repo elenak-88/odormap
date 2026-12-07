@@ -14,6 +14,18 @@ from scipy.stats import gaussian_kde
 import plotly.graph_objects as go
 import joblib
 
+# Palette ODORMAP (estimée depuis la capture)
+PALETTE = {
+    "plum":      "#3A1B4F",  # titre / texte
+    "purple":    "#6B35B0",  # violet du bouton
+    "magenta":   "#C2308F",  # rose/magenta des volutes
+    "orange":    "#F58A2E",  # orange des reflets
+    "lavender":  "#C9B8E8",  # points de fond
+    "bg_paper":  "#FDF9FC",  # fond de la carte
+    "bg_plot":   "#FAF6FD",  # fond du graphique
+    "grid":      "rgba(107, 53, 176, 0.12)",
+}
+
 def get_df_index_similar_odors(odor):
     """
     # Return indexes of the dataframe with similar odors
@@ -21,7 +33,7 @@ def get_df_index_similar_odors(odor):
     """
 
     # load data
-    df = pd.read_csv("DATA/train_with_name.csv")
+    df = pd.read_csv("DATA/full_data_with_name.csv")
     # Dataframe with odors binary vectors (non classification task)
     X_train = df.drop(columns=["nonStereoSMILES", "name", "descriptors"])
 
@@ -34,7 +46,7 @@ def get_df_index_similar_odors(odor):
     # molecules names
     similar_molecules = df["name"].iloc[indices[1][0]]
 
-    return X_train, indices[1][0], similar_molecules
+    return X_train, indices[1][0], similar_molecules.dropna()
 
 def plot_ellipse(points_2d, label, color=None, n_std=2, alpha=0.25):
     mean = points_2d.mean(axis=0)
@@ -84,64 +96,159 @@ def plot_density_zone(points_2d, label, color=None, mass=0.8, alpha=0.3, grid_si
     plt.plot([], [], color=color, label=label)   # entrée de légende
 
 
+# def plot_odor_map(X_2d, query_2d=None, neighbors_2d=None, neighbors_names=None):
+
+#     fig = go.Figure()
+
+#     # Affichage de toutes les molécules
+#     fig.add_trace(go.Scatter(
+#         x=X_2d[:, 0],
+#         y=X_2d[:, 1],
+#         mode="markers",
+#         marker=dict(color="lightgray", opacity=0.4, size=6),
+#         name="All molecules"
+#     ))
+
+#     # Affichage des 5 voisins
+#     if neighbors_2d is not None:
+#         fig.add_trace(go.Scatter(
+#             x=neighbors_2d[:, 0],
+#             y=neighbors_2d[:, 1],
+#             mode="markers",
+#             marker=dict(color="green", size=8),
+#             hovertext=neighbors_names.tolist(),
+#             hoverinfo="text",
+#             textposition="top center",
+#             name="Closest odors"
+#         ))
+
+#     if query_2d is not None:
+#         # Affichage de la molécule requête
+#         fig.add_trace(go.Scatter(
+#             x=query_2d[:, 0],
+#             y=query_2d[:, 1],
+#             mode="markers",
+#             marker=dict(color="red", size=12, symbol="star"),
+#             name="Requested molecule"
+#         ))
+
+#         # Relier la requête aux voisins
+#         if neighbors_2d is not None:
+#             for neighbor in neighbors_2d:
+#                 fig.add_trace(go.Scatter(
+#                     x=[query_2d[0, 0], neighbor[0]],
+#                     y=[query_2d[0, 1], neighbor[1]],
+#                     mode="lines",
+#                     line=dict(color="black", dash="dash", width=1),
+#                     opacity=0.3,
+#                     showlegend=False,
+#                     hoverinfo="skip"
+#                 ))
+
+#     fig.update_layout(
+#         width=600,
+#         height=600,
+#         title="Closests neighbors in odors space",
+#         xaxis_title="Axis 1",
+#         yaxis_title="Axis 2",
+#         template="plotly_white",
+#         xaxis=dict(showgrid=True, gridcolor="rgba(0,0,0,0.2)"),
+#         yaxis=dict(showgrid=True, gridcolor="rgba(0,0,0,0.2)"),
+#     )
+
+#     return fig
+
 def plot_odor_map(X_2d, query_2d=None, neighbors_2d=None, neighbors_names=None):
 
     fig = go.Figure()
 
-    # Affichage de toutes les molécules
+    # Toutes les molécules
     fig.add_trace(go.Scatter(
         x=X_2d[:, 0],
         y=X_2d[:, 1],
         mode="markers",
-        marker=dict(color="lightgray", opacity=0.4, size=6),
-        name="All molecules"
+        marker=dict(color=PALETTE["lavender"], opacity=0.55, size=6),
+        name="All molecules",
+        hoverinfo="skip",
     ))
 
-    # Affichage des 5 voisins
+    # Les 5 voisins
     if neighbors_2d is not None:
         fig.add_trace(go.Scatter(
             x=neighbors_2d[:, 0],
             y=neighbors_2d[:, 1],
             mode="markers",
-            marker=dict(color="green", size=8),
+            marker=dict(
+                color=PALETTE["orange"],
+                size=10,
+                line=dict(color=PALETTE["plum"], width=1),
+            ),
             hovertext=neighbors_names.tolist(),
             hoverinfo="text",
-            textposition="top center",
-            name="Closest odors"
+            name="Molecules with a similar odor",
         ))
 
     if query_2d is not None:
-        # Affichage de la molécule requête
-        fig.add_trace(go.Scatter(
-            x=query_2d[:, 0],
-            y=query_2d[:, 1],
-            mode="markers",
-            marker=dict(color="red", size=12, symbol="star"),
-            name="Requested molecule"
-        ))
-
-        # Relier la requête aux voisins
+        # Liens requête -> voisins
         if neighbors_2d is not None:
             for neighbor in neighbors_2d:
                 fig.add_trace(go.Scatter(
                     x=[query_2d[0, 0], neighbor[0]],
                     y=[query_2d[0, 1], neighbor[1]],
                     mode="lines",
-                    line=dict(color="black", dash="dash", width=1),
-                    opacity=0.3,
+                    line=dict(color=PALETTE["purple"], dash="dash", width=1.2),
+                    opacity=0.45,
                     showlegend=False,
-                    hoverinfo="skip"
+                    hoverinfo="skip",
                 ))
+
+        # Molécule requête
+        fig.add_trace(go.Scatter(
+            x=query_2d[:, 0],
+            y=query_2d[:, 1],
+            mode="markers",
+            marker=dict(
+                color=PALETTE["magenta"],
+                size=16,
+                symbol="star",
+                line=dict(color=PALETTE["plum"], width=1),
+            ),
+            name="Requested molecule",
+        ))
 
     fig.update_layout(
         width=600,
         height=600,
-        title="Closests neighbors in odors space",
+        title=dict(
+            x=0.5,
+            xanchor="center",
+            text="ODOR MAP",
+            font=dict(color=PALETTE["plum"], size=18),
+        ),
         xaxis_title="Axis 1",
         yaxis_title="Axis 2",
         template="plotly_white",
-        xaxis=dict(showgrid=True, gridcolor="rgba(0,0,0,0.2)"),
-        yaxis=dict(showgrid=True, gridcolor="rgba(0,0,0,0.2)"),
+        paper_bgcolor=PALETTE["bg_paper"],
+        plot_bgcolor=PALETTE["bg_plot"],
+        font=dict(color=PALETTE["plum"]),
+        xaxis=dict(showgrid=True, gridcolor=PALETTE["grid"],
+                   zeroline=False, linecolor=PALETTE["grid"]),
+        yaxis=dict(showgrid=True, gridcolor=PALETTE["grid"],
+                   zeroline=False, linecolor=PALETTE["grid"]),
+        legend=dict(
+            x=0.5,
+            y=0.98,
+            xanchor="left",
+            yanchor="top",
+            bgcolor="rgba(255,255,255,0.75)",
+            bordercolor=PALETTE["grid"],
+            borderwidth=1,
+        ),
+        hoverlabel=dict(
+            bgcolor=PALETTE["plum"],
+            font=dict(color="white"),
+            bordercolor=PALETTE["purple"],
+        ),
     )
 
     return fig
@@ -220,14 +327,16 @@ def plot_odor_neighbors_on_odor_map(odor, dimension=2, reducer_type="UMAP"):
 
     # 2D reduction and projection in new coordinates
     if reducer_type=="PCA":
-        reducer = PCA(n_components=dimension)
+        # reducer = PCA(n_components=dimension)
+        reducer = joblib.load("models/reducer_pca.joblib")
     elif reducer_type=="UMAP":
-        reducer = umap.UMAP(n_components=dimension, metric="cosine", random_state=42)
+        # reducer = umap.UMAP(n_components=dimension, metric="cosine", random_state=42)
+        reducer = joblib.load("models/reducer_umap.joblib")
     else:
         print("reducer type can be 'UMAP' or 'PCA', default is UMAP")
 
     # Toutes les molécules dans les coordonnées du PCA
-    X_nd = reducer.fit_transform(X_train)
+    X_nd = reducer.transform(X_train)
 
     # odor dans les coordonnées du PCA
     odor_nd = reducer.transform(odor.reshape(1, -1))
@@ -243,7 +352,7 @@ def plot_odor_neighbors_on_odor_map(odor, dimension=2, reducer_type="UMAP"):
     else:
         print("dimension must be 2 or 3")
 
-    return fig
+    return fig, neighbors_names
 
 
 def plot_odor_neighbors_on_RNN_map(odor, dimension=2, reducer_type="UMAP"):
@@ -474,3 +583,37 @@ def plot_RNN_map_descriptors():
     plt.grid(alpha=0.2)
 
     plt.show()
+
+
+def save_PCA(n_dimensions=2):
+
+    # load data
+    df = pd.read_csv("DATA/full_data_with_name.csv")
+    # Dataframe with odors binary vectors (non classification task)
+    X_train = df.drop(columns=["nonStereoSMILES", "name", "descriptors"])
+
+    # nD reduction and projection in new coordinates
+    reducer = PCA(n_components=n_dimensions)
+
+    # Toutes les molécules dans les coordonnées du PCA
+    X_nd = reducer.fit_transform(X_train)
+
+    # 2. Sauvegarde dans un fichier
+    joblib.dump(reducer, "models/reducer_pca.joblib")
+
+
+def save_UMAP(n_dimensions=2):
+
+    # load data
+    df = pd.read_csv("DATA/full_data_with_name.csv")
+    # Dataframe with odors binary vectors (non classification task)
+    X_train = df.drop(columns=["nonStereoSMILES", "name", "descriptors"])
+
+    # nD reduction and projection in new coordinates
+    reducer = umap.UMAP(n_components=n_dimensions, metric="cosine", random_state=42)
+
+    # Toutes les molécules dans les coordonnées du PCA
+    X_nd = reducer.fit_transform(X_train)
+
+    # 2. Sauvegarde dans un fichier
+    joblib.dump(reducer, "models/reducer_umap.joblib")
