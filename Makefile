@@ -23,5 +23,5 @@ ggc_deploy:
 	gcloud run deploy \
 		--image ${GAR_IMAGE_NAME}:prod \
 		--region ${GCP_REGION}\
-		--memory 4Gi\
+		--memory 2Gi\
 		--cpu 2
