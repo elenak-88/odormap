@@ -1,0 +1,199 @@
+"""Molecule card: name, structure, known/predicted status and odor probabilities."""
+
+import base64
+import os
+
+import pandas as pd
+import requests
+from rdkit import Chem
+from rdkit.Chem.Draw import rdMolDraw2D
+
+from odormap.models import predict_proba_df
+from odormap.predict import is_gnn
+from odormap.preprocessing import add_morgan_fp, get_odor_labels
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+#DATA_PATH = os.path.join(ROOT, "DATA", "full_data_with_name.csv")
+SMILES_COL = "nonStereoSMILES"
+LABELS = get_odor_labels()
+
+# Bar colors: confirmed odor, predicted but not confirmed, new molecule (no ground truth)
+GREEN, GRAY, AMBER = "#1D9E75", "#B4B2A9", "#BA7517"
+
+KNOWN_PATH = os.path.join(ROOT, "models", "known_molecules.csv.gz")
+
+# Known molecules (canonical SMILES -> name and real odors), loaded once
+if os.path.exists(KNOWN_PATH):
+    _known = pd.read_csv(KNOWN_PATH).fillna("")
+    KNOWN = {
+        row.smiles: {"name": row.name, "odors": row.odors.split(";") if row.odors else []}
+        for row in _known.itertuples()
+    }
+else:
+    print(f"Warning: {KNOWN_PATH} not found, all molecules will be shown as predicted.")
+    KNOWN = {}
+
+def canonical(smiles):
+    """Canonical SMILES, so that two spellings of the same molecule match."""
+    mol = Chem.MolFromSmiles(smiles)
+    return Chem.MolToSmiles(mol) if mol is not None else None
+
+
+# Known molecules, indexed by canonical SMILES (loaded once)
+#_data = pd.read_csv(DATA_PATH)
+#KNOWN = {}
+# for i, s in enumerate(_data[SMILES_COL]):
+#     can = canonical(s)
+#     if can is not None:
+#         KNOWN[can] = i
+
+def draw_structure_png(mol, size=(300, 300)):
+    """Draw the molecule as a PNG (same style as Draw.MolToImage) with a transparent background."""
+    drawer = rdMolDraw2D.MolDraw2DCairo(*size)
+    drawer.drawOptions().setBackgroundColour((1, 1, 1, 0))   # RGBA: alpha = 0 -> transparent
+    drawer.DrawMolecule(mol)
+    drawer.FinishDrawing()
+    return drawer.GetDrawingText()                          # PNG bytes
+
+
+def pubchem_name(smiles):
+    """Molecule name from PubChem, or None if not found."""
+    url = "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/property/Title/TXT"
+    try:
+        response = requests.get(url, params={"smiles": smiles}, timeout=10)
+        response.raise_for_status()
+        return response.text.strip().splitlines()[0]
+    except requests.RequestException:
+        return None
+
+
+def odor_probabilities(model, smiles):
+    """Predicted probability of each of the 138 odors (pd.Series, sorted descending)."""
+    if is_gnn(model):
+        X = pd.Series([smiles])
+    else:
+        X = add_morgan_fp(pd.DataFrame({SMILES_COL: [smiles]}))["morgan"]
+    y_ref = pd.DataFrame(columns=LABELS, index=[0])
+    return predict_proba_df(model, X, y_ref).iloc[0].sort_values(ascending=False)
+
+
+def molecule_card(model, smiles, top_n=4):
+    """Return all the data needed to display the molecule card.
+
+    For a known molecule (in GoodScents + Leffingwell), each predicted odor is marked as
+    confirmed or not, and the real odors the model missed are listed.
+    """
+    mol = Chem.MolFromSmiles(smiles)
+    if mol is None:
+        raise ValueError(f"Invalid SMILES: {smiles}. Please enter a valid SMILES string (e.g. CCO for ethanol).")
+
+    # Known molecule? (present in GoodScents + Leffingwell)
+    known = KNOWN.get(Chem.MolToSmiles(mol))
+    if known is not None:
+        name = known["name"] or pubchem_name(smiles) or "Unknown molecule"
+        real_odors = known["odors"]
+        status = "known"
+    else:
+        name = pubchem_name(smiles) or "Unknown molecule"
+        real_odors = []
+        status = "predicted"
+
+    # Previous version (needed the full DATA csv):
+    # idx = KNOWN.get(Chem.MolToSmiles(mol))
+    # if idx is not None:
+    #     row = _data.iloc[idx]
+    #     name = row["name"] if pd.notna(row["name"]) else (pubchem_name(smiles) or "Unknown molecule")
+    #     real_odors = [o for o in LABELS if row[o] > 0]
+    #     status = "known"
+    # else:
+    #     name = pubchem_name(smiles) or "Unknown molecule"
+    #     real_odors = []
+    #     status = "predicted"
+
+    # Model prediction: at least top_n bars, more if the molecule has more real odors
+    proba = odor_probabilities(model, smiles)
+    n_bars = max(top_n, len(real_odors))
+    top = proba.head(n_bars)
+
+    odors = [
+        {"odor": odor, "proba": round(float(p), 2), "confirmed": odor in real_odors}
+        for odor, p in top.items()
+    ]
+    missed = [o for o in real_odors if o not in top.index]
+    n_found = sum(o["confirmed"] for o in odors)
+
+    # Source sentence
+    if status == "known":
+        source = ("Odor recorded in GoodScents + Leffingwell, then confirmed by the model."
+                  if n_found else
+                  "Odor recorded in GoodScents + Leffingwell; the model predicts different notes.")
+    else:
+        source = "New molecule: odor predicted by the model only."
+
+    return {
+        "name": name,
+        "smiles": smiles,
+        "status": status,
+        "structure_png": base64.b64encode(draw_structure_png(mol)).decode("utf-8"),
+        "odors": odors,
+        "real_odors": real_odors,
+        "missed": missed,
+        "score": f"{n_found} / {len(real_odors)} found" if real_odors else None,
+        "source": source,
+    }
+
+
+def structure_frame_html(png_base64, caption="Structure dessinée par RDKit", size=180):
+    """Return the HTML of the dashed frame around the molecule image (no Streamlit needed)."""
+    return f"""
+    <div style="border: 1.5px dashed #ddd5c4; border-radius: 12px;
+                padding: 16px 12px 12px 12px; text-align: center; width: {size + 24}px;">
+        <img src="data:image/png;base64,{png_base64}"
+             style="width: {size}px; height: {size}px; object-fit: contain;">
+        <div style="color: #6b6459; font-size: 14px; line-height: 1.4; margin-top: 8px;">
+            {caption}
+        </div>
+    </div>
+    """
+
+
+def odor_bars_html(card):
+    """Return the HTML of the odor bars (no Streamlit needed).
+
+    Known molecule: green bar + check mark = confirmed odor, gray bar = not confirmed,
+    and the missed odors are shown as dashed chips with the score.
+    New molecule: all bars amber (prediction only, nothing to confirm).
+    """
+    known = card["status"] == "known"
+    rows = []
+    for o in card["odors"]:
+        color = (GREEN if o["confirmed"] else GRAY) if known else AMBER
+        check = f'<span style="color:{GREEN};">&#10003;</span>' if o["confirmed"] else "<span></span>"
+        rows.append(f"""
+        <div style="display:grid; grid-template-columns:110px 1fr 40px 18px; gap:10px;
+                    align-items:center; font-size:14px; margin:6px 0;">
+            <span>{o["odor"]}</span>
+            <div style="height:6px; background:#f0ebe2; border-radius:3px;">
+                <div style="width:{o['proba'] * 100:.0f}%; height:6px; background:{color};
+                            border-radius:3px;"></div>
+            </div>
+            <span style="font-family:monospace; font-size:13px; color:#6b6459;
+                         text-align:right;">{o["proba"]:.2f}</span>
+            {check}
+        </div>""")
+
+    missed = ""
+    if card["missed"]:
+        chips = "".join(
+            f'<span style="border:1px dashed #cfc6b4; color:#6b6459; padding:2px 10px; '
+            f'border-radius:8px; margin-right:6px;">{m}</span>'
+            for m in card["missed"]
+        )
+        missed = f"""
+        <div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px;
+                    margin-top:12px; font-size:13px;">
+            <span style="color:#6b6459; margin-right:6px;">Missed</span>{chips}
+            <span style="margin-left:auto; font-family:monospace; color:{GREEN};">{card["score"]}</span>
+        </div>"""
+
+    return "".join(rows) + missed
