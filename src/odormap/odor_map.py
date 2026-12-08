@@ -42,14 +42,14 @@ ODOR_COLORS = [
     "#4D9DE0",  # bleu clair (rupture visuelle)
 ]
 
-def get_df_index_similar_odors(odor):
+def get_df_index_similar_odors(odor, df):
     """
     # Return indexes of the dataframe with similar odors
     odor: binary vector of odors descriptors
     """
 
     # load data
-    df = pd.read_csv("DATA/full_data_with_name.csv")
+    # df = pd.read_csv("DATA/full_data_with_name.csv")
     # Dataframe with odors binary vectors (non classification task)
     X_train = df.drop(columns=["nonStereoSMILES", "name", "descriptors"])
 
@@ -375,7 +375,8 @@ def plot_odor_neighbors_on_odor_map(odor, dimension=2, reducer_type="UMAP"):
     odor: binary vector of odors descriptors
     """
     # find df indices of neighbors
-    X_train, indices, neighbors_names = get_df_index_similar_odors(odor)
+    df = pd.read_csv("DATA/full_data_with_name.csv")
+    X_train, indices, neighbors_names = get_df_index_similar_odors(odor, df)
 
     # 2D reduction and projection in new coordinates
     if reducer_type=="PCA":
@@ -483,13 +484,13 @@ def plot_odor_neighbors_on_GNN_map(odor, dimension=2, reducer_type="UMAP"):
     if reducer_type=="PCA":
         reducer = PCA(n_components=dimension)
     elif reducer_type=="UMAP":
-        reducer = umap.UMAP(n_components=dimension, metric="cosine", random_state=42)
+        reducer = umap.UMAP(n_components=dimension, n_neighbors=15, metric="cosine", random_state=42)
     else:
         print("reducer type can be 'UMAP' or 'PCA', default is UMAP")
 
     # Projection du dataset
     # find df indices of neighbors
-    _, indices, neighbors_names = get_df_index_similar_odors(odor)
+    _, indices, neighbors_names = get_df_index_similar_odors(odor, df_gnn)
     X_nd = reducer.fit_transform(Z)
 
     # Coordonnées des voisins
@@ -503,11 +504,11 @@ def plot_odor_neighbors_on_GNN_map(odor, dimension=2, reducer_type="UMAP"):
     else:
         print("dimension must be 2 or 3")
 
-    return fig
+    return fig,  neighbors_names
 
 
 
-def plot_odor_map_descriptors(reducer, scatter=True, zones=False):
+def plot_odor_map_descriptors(reducer, scatter=False, zones=True):
 
     # Load data for dnn model
     df = pd.read_csv("DATA/full_data_with_name.csv")
@@ -546,7 +547,7 @@ def plot_odor_map_descriptors(reducer, scatter=True, zones=False):
         odor[index] = 1
 
         # get closest molecule to this single descriptor
-        _, indices, neighbors_names = get_df_index_similar_odors(odor)
+        _, indices, neighbors_names = get_df_index_similar_odors(odor, df)
 
         # Projection de la molécule requête
         descriptor_2d = X_2d[indices]
@@ -571,7 +572,7 @@ def plot_odor_map_descriptors(reducer, scatter=True, zones=False):
                     ))
 
 
-    # fig.update_xaxes(range=[-20, 8])
+    fig.update_xaxes(range=[-20, 8])
     fig.update_xaxes(showticklabels=False)
     fig.update_yaxes(showticklabels=False)
 
@@ -590,9 +591,9 @@ def plot_odor_map_descriptors(reducer, scatter=True, zones=False):
             paper_bgcolor="rgba(0,0,0,0)",
             plot_bgcolor=PALETTE["bg_plot"],
             font=dict(color=PALETTE["plum"]),
-            xaxis=dict(showgrid=True, gridcolor=PALETTE["grid"],
+            xaxis=dict(showgrid=False, gridcolor=PALETTE["grid"],
                        zeroline=False, linecolor=PALETTE["grid"]),
-            yaxis=dict(showgrid=True, gridcolor=PALETTE["grid"],
+            yaxis=dict(showgrid=False, gridcolor=PALETTE["grid"],
                        zeroline=False, linecolor=PALETTE["grid"]),
             legend=dict(
                 x=0.8,
