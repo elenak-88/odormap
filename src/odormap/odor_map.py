@@ -4,10 +4,10 @@ from sklearn.decomposition import PCA
 import umap
 import numpy as np
 import matplotlib.pyplot as plt
-from src.odormap.models import load_model_KN, dnn_fit
-from src.odormap.preprocessing import add_morgan_fp
-from src.odormap.gnn_model import to_graphs
-from src.odormap.data import load_gnn_data
+from odormap.models import load_model_KN, dnn_fit
+from odormap.preprocessing import add_morgan_fp
+from odormap.gnn_model import to_graphs
+from odormap.data import load_gnn_data
 from matplotlib.patches import Ellipse
 import matplotlib
 matplotlib.use("Agg")
