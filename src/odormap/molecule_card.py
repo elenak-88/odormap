@@ -1,13 +1,16 @@
 """Molecule card: name, structure, known/predicted status and odor probabilities."""
 
 import base64
+import contextlib
 import os
 
+import numpy as np
 import pandas as pd
 import requests
 from rdkit import Chem
 from rdkit.Chem.Draw import rdMolDraw2D
 
+from odormap.ifra import ifra_status, load_ifra_prohibited
 from odormap.models import predict_proba_df
 from odormap.predict import is_gnn
 from odormap.preprocessing import add_morgan_fp, get_odor_labels
@@ -46,6 +49,69 @@ if os.path.exists(KNOWN_PATH):
 else:
     print(f"Warning: {KNOWN_PATH} not found, all molecules will be shown as predicted.")
     KNOWN = {}
+
+# IFRA 51 prohibited molecules (canonical non-stereo SMILES -> IFRA name), loaded once
+IFRA_PROHIBITED = load_ifra_prohibited()
+
+# Names of the known molecules prohibited by IFRA 51 (never proposed as alternatives)
+PROHIBITED_NAMES = {info["name"] for s, info in KNOWN.items() if s in IFRA_PROHIBITED and info["name"]}
+NAME_TO_SMILES = {info["name"]: s for s, info in KNOWN.items() if info["name"]}
+
+
+def odor_alternatives(target_odors, exclude_name=None, top_k=3, n_fallback=30):
+    """Return the top_k molecules with the closest odors, using get_df_index_similar_odors (odor_map.py).
+
+    get_df_index_similar_odors returns the molecules within the radius of the KNN model.
+    When the radius gives fewer than top_k usable molecules (molecules with many odors
+    often have no neighbor inside the radius), the n_fallback nearest neighbors of the same
+    KNN model (load_model_KN) are added. Candidates are ranked by Jaccard similarity;
+    molecules prohibited by IFRA 51, molecules without a name and the molecule itself are excluded.
+    """
+    # Imported here: odor_map.py loads heavy libraries (UMAP, Plotly...), only needed for prohibited molecules
+    from odormap.models import load_model_KN
+    from odormap.odor_map import get_df_index_similar_odors
+
+    target = set(target_odors)
+    if not target:
+        return []
+
+    # odor_map.py uses paths relative to the project root ("DATA/...", "models/...")
+    with contextlib.chdir(ROOT):
+        odor = np.array([1.0 if o in target else 0.0 for o in LABELS])
+        X_train, indices, _ = get_df_index_similar_odors(odor)
+        if list(X_train.columns) != LABELS:                 # make sure the vector follows the CSV column order
+            odor = np.array([1.0 if o in target else 0.0 for o in X_train.columns])
+            X_train, indices, _ = get_df_index_similar_odors(odor)
+        names = pd.read_csv(os.path.join("DATA", "full_data_with_name.csv"), usecols=["name"])["name"]
+
+        candidate_idx = list(indices)
+        if len(candidate_idx) < top_k + 1:                  # radius too small: add the nearest neighbors
+            knn = load_model_KN(X_train)
+            query = pd.DataFrame([odor], columns=X_train.columns)   # keeps feature names (no sklearn warning)
+            _, nearest = knn.kneighbors(query, n_neighbors=min(n_fallback, len(X_train)))
+            candidate_idx += [i for i in nearest[0] if i not in candidate_idx]
+
+    excluded = PROHIBITED_NAMES | {exclude_name}
+    query_bits = odor > 0
+    candidates = []
+    for i in candidate_idx:
+        name = names.iloc[i]
+        if pd.isna(name) or name in excluded:
+            continue
+        row_bits = X_train.iloc[i].to_numpy() > 0
+        union = (row_bits | query_bits).sum()
+        if union == 0:
+            continue
+        candidates.append({
+            "name": name,
+            "smiles": NAME_TO_SMILES.get(name, ""),
+            "shared_odors": [o for o, r, q in zip(X_train.columns, row_bits, query_bits) if r and q],
+            "similarity": round(float((row_bits & query_bits).sum() / union), 2),
+        })
+
+    candidates.sort(key=lambda a: (-a["similarity"], -len(a["shared_odors"])))
+    return candidates[:top_k]
+
 
 def canonical(smiles):
     """Canonical SMILES, so that two spellings of the same molecule match."""
@@ -144,6 +210,13 @@ def molecule_card(model, smiles, top_n=4):
     else:
         source = "New molecule: odor predicted by the model only."
 
+    # IFRA 51: if the molecule is prohibited, propose molecules with the closest odors
+    ifra_name = ifra_status(smiles, IFRA_PROHIBITED)
+    alternatives = []
+    if ifra_name:
+        target_odors = real_odors or list(top.index[:top_n])   # real odors if known, else predicted
+        alternatives = odor_alternatives(target_odors, exclude_name=name, top_k=3)
+
     return {
         "name": name,
         "smiles": smiles,
@@ -154,19 +227,18 @@ def molecule_card(model, smiles, top_n=4):
         "missed": missed,
         "score": f"{n_found} / {len(real_odors)} found" if real_odors else None,
         "source": source,
+        "ifra_prohibited": ifra_name,              # IFRA name, or None
+        "alternatives": alternatives,              # closest-odor molecules if prohibited, else []
     }
 
 
-def structure_frame_html(png_base64, caption="Structure dessinée par RDKit", size=180):
+def structure_frame_html(png_base64, size=180):
     """Return the HTML of the dashed frame around the molecule image (no Streamlit needed)."""
     return f"""
-    <div style="border: 1.5px dashed #ddd5c4; border-radius: 12px;
-                padding: 16px 12px 12px 12px; text-align: center; width: {size + 24}px;">
+    <div style="border: 1.5px dashed {PALETTE["lavender"]}; border-radius: 12px;
+                padding: 12px; text-align: center; width: {size + 24}px;">
         <img src="data:image/png;base64,{png_base64}"
              style="width: {size}px; height: {size}px; object-fit: contain;">
-        <div style="color: #6b6459; font-size: 14px; line-height: 1.4; margin-top: 8px;">
-            {caption}
-        </div>
     </div>
     """
 
@@ -222,9 +294,16 @@ def molecule_card_html(card, image_size=180):
     """
     p = PALETTE
     known = card["status"] == "known"
-    badge_text = "Connue" if known else "Prédite"
+    badge_text = "Known" if known else "Predicted"
     badge_bg, badge_fg = ("#EDE4F8", p["purple"]) if known else ("#FDEBDC", "#B85E14")
     mono = "Menlo, Consolas, monospace"
+
+    # IFRA 51 prohibition badge (shown only for prohibited molecules)
+    ifra_badge = ""
+    if card.get("ifra_prohibited"):
+        ifra_badge = (f'<span title="IFRA 51: {card["ifra_prohibited"]}" '
+                      f'style="background:#FBE4F1; color:{p["magenta"]}; font-size:17px; '
+                      f'padding:6px 18px; border-radius:10px;">Prohibited (IFRA 51)</span>')
 
     # Odor bars
     rows = []
@@ -262,27 +341,54 @@ def molecule_card_html(card, image_size=180):
                              color:{CHECK};">{card["score"]}</span>
             </div>"""
 
+    # Alternatives with the closest odors (prohibited molecules only)
+    alternatives = ""
+    if card.get("alternatives"):
+        alt_rows = []
+        for a in card["alternatives"]:
+            chips = "".join(
+                f'<span style="background:{TRACK}; color:{p["plum"]}; padding:2px 10px; '
+                f'border-radius:8px; font-size:15px;">{o}</span>'
+                for o in a["shared_odors"]
+            )
+            alt_rows.append(f"""
+                <div style="display:grid; grid-template-columns:minmax(0,1fr) 64px; gap:12px;
+                            align-items:center; padding:10px 0; border-top:1px solid {TRACK};">
+                    <div>
+                        <div style="font-size:18px; color:{p["plum"]};">{a["name"]}</div>
+                        <div style="font-family:{mono}; font-size:14px; color:{TEXT_MUTED}; margin:2px 0 6px;">{a["smiles"]}</div>
+                        <div style="display:flex; flex-wrap:wrap; gap:6px;">{chips}</div>
+                    </div>
+                    <span style="font-family:{mono}; font-size:18px; color:{p["purple"]};
+                                 text-align:right;">{a["similarity"]:.2f}</span>
+                </div>""")
+        alternatives = f"""
+        <div style="margin-top:24px; padding-top:18px; border-top:1.5px dashed {p["lavender"]};">
+            <div style="font-size:20px; font-weight:600; color:{p["plum"]};">Alternatives with a similar odor</div>
+            <div style="font-size:15px; color:{TEXT_MUTED}; margin:4px 0 10px;">
+                Molecules with the closest odors (not prohibited by IFRA 51), ranked by similarity.
+            </div>
+            {"".join(alt_rows)}
+        </div>"""
+
     return f"""
     <div style="background:transparent; font-family:-apple-system, BlinkMacSystemFont,
                 'Segoe UI', Roboto, sans-serif; color:{p["plum"]};">
       <div style="background:{p["bg_paper"]}; border:1px solid {p["lavender"]}; border-radius:14px;
                   padding:24px 28px;">
 
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
-          <span style="font-size:15px; letter-spacing:0.08em; color:{TEXT_MUTED};">Fiche molécule</span>
+        <div style="display:flex; justify-content:flex-end; align-items:center; gap:10px; margin-bottom:16px;">
+          {ifra_badge}
           <span style="background:{badge_bg}; color:{badge_fg}; font-size:17px; padding:6px 18px;
                        border-radius:10px;">{badge_text}</span>
         </div>
 
         <div style="display:grid; grid-template-columns:300px minmax(0,1fr); gap:40px;">
 
-          <div style="border:1.5px dashed {p["lavender"]}; border-radius:16px; padding:28px 16px 24px;
+          <div style="border:1.5px dashed {p["lavender"]}; border-radius:16px; padding:20px 16px;
                       text-align:center; align-self:start;">
             <img src="data:image/png;base64,{card["structure_png"]}"
                  style="width:{image_size}px; height:{image_size}px; object-fit:contain;">
-            <div style="color:{TEXT_MUTED}; font-size:17px; line-height:1.5; margin-top:12px;">
-              Structure dessinée<br>par RDKit
-            </div>
           </div>
 
           <div>
@@ -296,6 +402,7 @@ def molecule_card_html(card, image_size=180):
           </div>
 
         </div>
+        {alternatives}
       </div>
     </div>
     """

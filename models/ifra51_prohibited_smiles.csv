@@ -1,0 +1,141 @@
+ifra_name,cas,year,kind,also_restriction_or_spec,smiles
+"3-Acetyl-2,5-dimethylfuran",10599-70-9,2023,molecule,False,CC(=O)c1cc(C)oc1C
+Acetyl ethyl tetramethyl tetralin (AETT),88-29-9,2006,molecule,False,CCc1cc2c(cc1C(C)=O)C(C)(C)CCC2(C)C
+Acetyl isovaleryl,13706-86-0,2006,molecule,False,CC(=O)C(=O)CC(C)C
+Alantroot oil,84012-20-4,2006,natural/mixture,False,
+Alantroot oil,97676-35-2,2006,natural/mixture,False,
+Allyl heptine carbonate,73157-43-4,2008,molecule,False,C=CCOC(=O)C#CCCCCC
+Allyl isothiocyanate,57-06-7,2020,molecule,False,C=CCN=C=S
+Amylcyclopentenone,25564-22-1,2008,molecule,False,CCCCCC1=CCCC1=O
+Anisylidene acetone,943-88-4,2006,molecule,False,COc1ccc(C=CC(C)=O)cc1
+cis- and trans-Asarone,494-40-6,2006,molecule,True,CC=Cc1cc(OC)c(OC)cc1OC
+cis- and trans-Asarone,2883-98-9,2006,molecule,True,CC=Cc1cc(OC)c(OC)cc1OC
+cis- and trans-Asarone,5273-86-9,2006,molecule,True,CC=Cc1cc(OC)c(OC)cc1OC
+Benzene,71-43-2,2004,molecule,False,c1ccccc1
+Benzyl cyanide,140-29-4,2004,molecule,False,N#CCc1ccccc1
+Benzylidene acetone,122-57-6,2006,molecule,False,CC(=O)C=Cc1ccccc1
+Birch wood pyrolysate,8001-88-5,2013,natural/mixture,False,
+Birch wood pyrolysate,68917-50-0,2013,natural/mixture,False,
+Birch wood pyrolysate,84012-15-7,2013,natural/mixture,False,
+Birch wood pyrolysate,85251-66-7,2013,natural/mixture,False,
+Birch wood pyrolysate,85940-29-0,2013,natural/mixture,False,
+Birch wood pyrolysate,91745-85-6,2013,natural/mixture,False,
+Boldo oil,8022-81-9,2009,natural/mixture,False,
+Boldo oil,84649-96-7,2009,natural/mixture,False,
+Bromostyrene,103-64-0,2008,molecule,False,BrC=Cc1ccccc1
+"3-Bromo-1,7,7-trimethylbicyclo[2.2.1]heptane-2-one",76-29-9,2008,molecule,False,CC12CCC(C(Br)C1=O)C2(C)C
+p-tert-Butyl-alpha-methylhydrocinnamic aldehyde (p-BMHCA),80-54-6,2020,molecule,True,CC(C=O)Cc1ccc(C(C)(C)C)cc1
+p-tert-Butylphenol,98-54-4,2006,molecule,False,CC(C)(C)c1ccc(O)cc1
+Cade oil,8013-10-3,2013,natural/mixture,False,
+Cade oil,90046-02-9,2013,natural/mixture,False,
+Carvone oxide,33204-74-9,2004,molecule,False,C=C(C)C1CC(=O)C2(C)OC2C1
+Chenopodium oil,8006-99-3,2008,natural/mixture,False,
+Chenopodium oil,8024-11-1,2008,natural/mixture,False,
+Chenopodium oil,89997-47-7,2008,natural/mixture,False,
+Cinnamylidene acetone,4173-44-8,2008,molecule,False,CC(=O)C=CC=Cc1ccccc1
+Colophony,8050-09-7,2006,natural/mixture,False,
+"Costus root oil, absolute and concrete",8023-88-9,2006,natural/mixture,False,
+"Costus root oil, absolute and concrete",90106-55-1,2006,natural/mixture,False,
+Cyclamen alcohol,4756-19-8,1980,molecule,False,CC(CO)Cc1ccc(C(C)C)cc1
+"2,2-Dichloro-1-methylcyclopropylbenzene",3591-42-2,2008,molecule,False,CC1(c2ccccc2)CC1(Cl)Cl
+"2,4-Dienals",764-40-9,2013,molecule,False,C=CC=CC=O
+"2,4-Dienals",142-83-6,2013,molecule,False,CC=CC=CC=O
+"2,4-Dienals",80466-34-8,2013,molecule,False,CC=CC=CC=O
+"2,4-Dienals",5910-85-0,2013,molecule,False,CCC=CC=CC=O
+"2,4-Dienals",30361-28-5,2013,molecule,False,CCCC=CC=CC=O
+"2,4-Dienals",6750-03-4,2013,molecule,False,CCCCC=CC=CC=O
+"2,4-Dienals",2363-88-4,2013,molecule,False,CCCCCC=CC=CC=O
+"2,4-Dienals",13162-46-4,2013,molecule,False,CCCCCCC=CC=CC=O
+"2,4-Dienals",21662-16-8,2013,molecule,False,CCCCCCCC=CC=CC=O
+"2,4-Dienals",25152-84-5,2013,molecule,False,CCCCCC=CC=CC=O
+"2,4-Dienals",30361-29-6,2013,molecule,False,CCCCCCC=CC=CC=O
+"2,4-Dienals",4313-03-5,2013,molecule,False,CCC=CC=CC=O
+"2,4-Dienals",20432-40-0,2013,molecule,False,C=CC=CC=O
+"2,4-Dienals",4488-48-6,2013,molecule,False,
+"2,4-Dienals",5577-44-6,2013,molecule,False,CCCC=CC=CC=O
+"2,4-Dienals",5910-87-2,2013,molecule,False,CCCCC=CC=CC=O
+Diethyl maleate,141-05-9,2006,molecule,False,CCOC(=O)C=CC(=O)OCC
+"2,4-Dihydroxy-3-methylbenzaldehyde",6248-20-0,2006,molecule,False,Cc1c(O)ccc(C=O)c1O
+"4,6-Dimethyl-8-tert-butylcoumarin",17874-34-9,2006,molecule,False,Cc1cc(C(C)(C)C)c2oc(=O)cc(C)c2c1
+Dimethyl citraconate,617-54-9,2006,molecule,False,COC(=O)C=C(C)C(=O)OC
+"3,7-Dimethyl-2-octen-1-ol",40607-48-5,2004,molecule,False,CC(=CCO)CCCC(C)C
+Diphenylamine,122-39-4,2004,molecule,False,c1ccc(Nc2ccccc2)cc1
+"2,4-Dodecadien-1-ol, (2E,4E)",18485-38-6,2015,molecule,False,CCCCCCCC=CC=CCO
+Esters of 2-Nonynoic acid (except Methyl octine carbonate),10031-92-2,2008,molecule,False,CCCCCCC#CC(=O)OCC
+Esters of 2-Octynoic acid (except Methyl heptine carbonate),10484-32-9,2008,molecule,False,CCCCCC#CC(=O)OCCCCC
+Esters of 2-Octynoic acid (except Methyl heptine carbonate),10519-20-7,2008,molecule,False,CCCCCC#CC(=O)OCC
+Ethyl acrylate,140-88-5,2006,molecule,False,C=CC(=O)OCC
+Ethylene glycol monoethyl ether and its acetate,110-80-5,2004,molecule,False,CCOCCO
+Ethylene glycol monoethyl ether and its acetate,111-15-9,2004,molecule,False,CCOCCOC(C)=O
+Ethylene glycol monomethyl ether and its acetate,109-86-4,2004,molecule,False,COCCO
+Ethylene glycol monomethyl ether and its acetate,110-49-6,2004,molecule,False,COCCOC(C)=O
+Fig leaf absolute,68916-52-9,2006,natural/mixture,False,
+Fig leaf absolute,90028-74-3,2006,natural/mixture,False,
+Furfuryl alcohol,98-00-0,2015,molecule,False,OCc1ccco1
+Furfurylidene acetone,623-15-4,2008,molecule,False,CC(=O)C=Cc1ccco1
+Geranyl nitrile,5146-66-7,2008,molecule,False,CC(C)=CCCC(C)=CC#N
+Geranyl nitrile,5585-39-7,2008,molecule,False,CC(C)=CCCC(C)=CC#N
+Geranyl nitrile,31983-27-4,2008,molecule,False,CC(C)=CCCC(C)=CC#N
+trans-2-Heptenal,18829-55-5,2006,molecule,False,CCCCC=CC=O
+"2,4-Hexadien-1-ol",111-28-4,2015,molecule,False,CC=CC=CCO
+"2,4-Hexadien-1-ol",17102-64-6,2015,molecule,False,CC=CC=CCO
+Hexahydrocoumarin,700-82-3,2006,molecule,False,O=C1CCC2=C(CCCC2)O1
+trans-2-Hexenal diethyl acetal,67746-30-9,2006,molecule,False,CCCC=CC(OCC)OCC
+trans-2-Hexenal dimethyl acetal,18318-83-7,2006,molecule,False,CCCC=CC(OC)OC
+"Hydroabietyl alcohol, Dihydroabietyl alcohol",13393-93-6,2004,natural/mixture,False,
+"Hydroabietyl alcohol, Dihydroabietyl alcohol",26266-77-3,2004,natural/mixture,False,
+"Hydroabietyl alcohol, Dihydroabietyl alcohol",1333-89-7,2004,natural/mixture,False,
+Hydroquinone monoethyl ether,622-62-8,2006,molecule,False,CCOc1ccc(O)cc1
+Hydroquinone monomethyl ether,150-76-5,2006,molecule,False,COc1ccc(O)cc1
+Isophorone,78-59-1,2020,molecule,True,CC1=CC(=O)CC(C)(C)C1
+6-Isopropyl-2-decalol,34131-99-2,2006,molecule,False,CC(C)C1CCC2CC(O)CCC2C1
+Massoia bark oil,85085-26-3,2008,natural/mixture,False,
+Massoia lactone,54814-64-1,2015,molecule,False,CCCCCC1CC=CC(=O)O1
+Massoia lactone,51154-96-2,2015,molecule,False,CCCCCC1CC=CC(=O)O1
+7-Methoxycoumarin,531-59-9,2008,molecule,False,COc1ccc2ccc(=O)oc2c1
+alpha-Methyl anisylidene acetone,104-27-8,2006,molecule,False,CCC(=O)C=Cc1ccc(OC)cc1
+6-Methylcoumarin,92-48-8,2006,molecule,False,Cc1ccc2oc(=O)ccc2c1
+7-Methylcoumarin,2445-83-2,2006,molecule,False,Cc1ccc2ccc(=O)oc2c1
+Methyl crotonate,623-43-8,2006,molecule,False,CC=CC(=O)OC
+4-Methyl-7-ethoxycoumarin,87-05-8,2006,molecule,False,CCOc1ccc2c(C)cc(=O)oc2c1
+p-Methylhydrocinnamic aldehyde,5406-12-2,2008,molecule,False,Cc1ccc(CCC=O)cc1
+Methyl methacrylate,80-62-6,2008,molecule,True,C=C(C)C(=O)OC
+3-Methyl-2(3)-nonenenitrile,53153-66-5,2008,molecule,False,CCCCCCC(C)=CC#N
+Mintlactone,13341-72-5,2021,molecule,False,CC1=C2CCC(C)CC2OC1=O
+Mintlactone,38049-04-6,2021,molecule,False,CC1=C2CCC(C)CC2OC1=O
+Musk alpha,63697-53-0,2008,molecule,False,
+Musk ambrette,83-66-9,2006,molecule,False,COc1c(C(C)(C)C)cc([N+](=O)[O-])c(C)c1[N+](=O)[O-]
+Musk KS,62265-99-0,2008,molecule,False,COc1c(Br)cc([N+](=O)[O-])c(C)c1Br
+Musk moskene,116-66-5,2008,molecule,False,Cc1c([N+](=O)[O-])cc2c(c1[N+](=O)[O-])C(C)(C)CC2(C)C
+Musk tibetene,145-39-1,2008,molecule,False,Cc1c(C)c([N+](=O)[O-])c(C(C)(C)C)c([N+](=O)[O-])c1C
+Musk xylene,81-15-2,2009,molecule,False,Cc1c([N+](=O)[O-])c(C)c([N+](=O)[O-])c(C(C)(C)C)c1[N+](=O)[O-]
+Nitrobenzene,98-95-3,2006,molecule,False,O=[N+]([O-])c1ccccc1
+2-Pentylidene cyclohexanone,25677-40-1,2006,molecule,False,CCCCC=C1CCCCC1=O
+Peru balsam,8007-00-9,2020,natural/mixture,True,
+Phenyl acetone,103-79-7,2008,molecule,False,CC(=O)Cc1ccccc1
+Phenyl benzoate,93-99-2,2008,molecule,False,O=C(Oc1ccccc1)c1ccccc1
+Pseudoionone,141-10-6,2006,molecule,False,CC(=O)C=CC=C(C)CCC=C(C)C
+Pseudo methylionones,26651-96-7,2009,molecule,False,CCC(=O)C=CC=C(C)CCC=C(C)C
+Pseudo methylionones,72968-25-3,2009,molecule,False,
+Pseudo methylionones,1117-41-5,2009,molecule,False,CC(=O)C(C)=CC=C(C)CCC=C(C)C
+Quinoline,91-22-5,2010,molecule,False,c1ccc2ncccc2c1
+"Safrole, Isosafrole and Dihydrosafrole",94-59-7,1987,molecule,True,C=CCc1ccc2c(c1)OCO2
+"Safrole, Isosafrole and Dihydrosafrole",120-58-1,1987,molecule,True,CC=Cc1ccc2c(c1)OCO2
+"Safrole, Isosafrole and Dihydrosafrole",94-58-6,1987,molecule,True,CCCc1ccc2c(c1)OCO2
+Santolina oil,84961-58-0,2008,natural/mixture,False,
+Savin oil,8024-00-8,1982,natural/mixture,False,
+Savin oil,90046-04-1,1982,natural/mixture,False,
+Savin oil,68916-94-9,1982,natural/mixture,False,
+Savin oil,90046-03-0,1982,natural/mixture,False,
+Styrax,8046-19-3,2020,natural/mixture,True,
+Styrax,8024-01-9,2020,natural/mixture,True,
+Styrax,94891-27-7,2020,natural/mixture,True,
+Styrax,94891-28-8,2020,natural/mixture,True,
+Styrax,101227-15-0,2020,natural/mixture,True,
+Tagetes oil and absolute,90131-43-4,2020,natural/mixture,True,
+Tagetes oil and absolute,8016-84-0,2020,natural/mixture,True,
+Tagetes oil and absolute,91722-29-1,2020,natural/mixture,True,
+Tagetes oil and absolute,91770-75-1,2020,natural/mixture,True,
+Toluene,108-88-3,2004,molecule,False,Cc1ccccc1
+Verbena oil and absolute (Lippia citriodora Kunth.),8024-12-2,2020,natural/mixture,True,
+Verbena oil and absolute (Lippia citriodora Kunth.),85116-63-8,2020,natural/mixture,True,
