@@ -112,6 +112,27 @@ def predict_similar_molecules(model, smile):
 
     return fig, list(molecules_list)
 
+def predict_similar_molecules_GNN(model, smile):
+    "Transfrom smile to odor and then find similar molecules"
+
+    labels = get_odor_labels()
+
+    odor_dict = predict(model, smile)
+    odors_list = odor_dict["odors"]
+
+    # list non zero indexes of odors descriptors
+    odors_index_descriptor = [labels.index(odor) for odor in odors_list]
+
+    # set odor vector
+    odor = np.zeros(len(labels))
+    # descriptors found are 1
+    odor[odors_index_descriptor] = 1
+
+    # plot results
+    fig, molecules_list = plot_odor_neighbors_on_GNN_map(odor, dimension=2, reducer_type="UMAP")
+
+    return fig, list(molecules_list)
+
 if __name__ == "__main__":
     model = load_model()
     labels = get_odor_labels()
