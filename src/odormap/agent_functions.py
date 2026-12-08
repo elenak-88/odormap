@@ -6,6 +6,7 @@ import requests
 import joblib
 from odormap.predict import predict
 from odormap.preprocessing import name_to_smiles, get_odor_labels
+from odormap.molecule_card import molecule_card
 import json
 
 
@@ -115,13 +116,15 @@ def similar_molecules_from_name(name: str):
 def find_odors_from_smiles(smiles:str):
 
     """Predict the five most likely odor descriptors for a molecule using the DNN model.
+    and returns the name of the molecule in case.
 
     Args:
         smiles: A SMILES structure
     """
     predictions = predict(model=gnn_model, smiles=smiles, threshold= 0.2)
+    name  = smiles_to_name.invoke({"smiles": smiles})
 
-    return predictions
+    return {"odors": predictions, "molecule_name": name}
 
 @tool(parse_docstring=True)
 def find_odors_from_molecule_name(name:str):
@@ -173,3 +176,33 @@ def find_all(string: str, input_type: Literal["name", "smiles"] = "name"):
     }
 
     return json.dumps(result), figure
+
+
+@tool(response_format="content_and_artifact")
+def show_molecule_card(value: str, input_type: Literal["name", "smiles"] = "name"):
+    """Open the website molecule card for a molecule given by name or SMILES.
+
+    Use this for questions about a specific molecule's structure or odor.
+    Pass the name or SMILES exactly as the user supplied it.
+    """
+
+    value = value.strip()
+
+    if input_type == "name":
+        smiles = name_to_smiles(value)
+    else :
+        smiles = value
+    if not smiles :
+        return f"Could not resolve a structure for {value}.", None
+
+    card = molecule_card(gnn_model, smiles.strip())
+
+    summary = {
+        "name": card["name"],
+        "smiles": card["smiles"],
+        "status": card["status"],
+        "recorded_odors": card["real_odors"],
+        "predicted_odors": card["odors"],
+    }
+
+    return json.dumps(summary), card
