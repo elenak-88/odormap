@@ -17,8 +17,22 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 SMILES_COL = "nonStereoSMILES"
 LABELS = get_odor_labels()
 
+# OdorMap palette (estimated from the app screenshot)
+PALETTE = {
+    "plum": "#3A1B4F",      # title / text
+    "purple": "#6B35B0",    # button purple
+    "magenta": "#C2308F",   # magenta of the swirls
+    "orange": "#F58A2E",    # orange highlights
+    "lavender": "#C9B8E8",  # background dots
+    "bg_paper": "#FDF9FC",  # card background
+    "bg_plot": "#FAF6FD",   # plot background
+}
+TEXT_MUTED = "#7A6A88"      # muted plum for secondary text
+TRACK = "#EFE7F7"           # empty part of the bars
+CHECK = "#2E9E6B"           # green check mark + score for confirmed odors (only non-palette color)
+
 # Bar colors: confirmed odor, predicted but not confirmed, new molecule (no ground truth)
-GREEN, GRAY, AMBER = "#1D9E75", "#B4B2A9", "#BA7517"
+GREEN, GRAY, AMBER = PALETTE["purple"], PALETTE["lavender"], PALETTE["orange"]
 
 KNOWN_PATH = os.path.join(ROOT, "models", "known_molecules.csv.gz")
 
@@ -168,7 +182,7 @@ def odor_bars_html(card):
     rows = []
     for o in card["odors"]:
         color = (GREEN if o["confirmed"] else GRAY) if known else AMBER
-        check = f'<span style="color:{GREEN};">&#10003;</span>' if o["confirmed"] else "<span></span>"
+        check = f'<span style="color:{CHECK};">&#10003;</span>' if o["confirmed"] else "<span></span>"
         rows.append(f"""
         <div style="display:grid; grid-template-columns:110px 1fr 40px 18px; gap:10px;
                     align-items:center; font-size:14px; margin:6px 0;">
@@ -193,7 +207,95 @@ def odor_bars_html(card):
         <div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px;
                     margin-top:12px; font-size:13px;">
             <span style="color:#6b6459; margin-right:6px;">Missed</span>{chips}
-            <span style="margin-left:auto; font-family:monospace; color:{GREEN};">{card["score"]}</span>
+            <span style="margin-left:auto; font-family:monospace; color:{CHECK};">{card["score"]}</span>
         </div>"""
 
     return "".join(rows) + missed
+
+
+def molecule_card_html(card, image_size=180):
+    """Return the HTML of the full molecule card, in the OdorMap palette (no Streamlit needed).
+
+    Transparent outer background, so the card sits directly on the app background.
+    Header with the known/predicted badge, structure in a dashed frame on the left,
+    name, SMILES, odor bars, missed odors and source sentence on the right.
+    """
+    p = PALETTE
+    known = card["status"] == "known"
+    badge_text = "Connue" if known else "Prédite"
+    badge_bg, badge_fg = ("#EDE4F8", p["purple"]) if known else ("#FDEBDC", "#B85E14")
+    mono = "Menlo, Consolas, monospace"
+
+    # Odor bars
+    rows = []
+    for o in card["odors"]:
+        color = (GREEN if o["confirmed"] else GRAY) if known else AMBER
+        label_color = p["plum"] if (o["confirmed"] or not known) else TEXT_MUTED
+        check = (f'<span style="color:{CHECK}; font-size:18px;">&#10003;</span>'
+                 if o["confirmed"] else "<span></span>")
+        rows.append(f"""
+            <div style="display:grid; grid-template-columns:200px minmax(0,1fr) 64px 28px;
+                        gap:12px; align-items:center; margin:10px 0;">
+                <span style="font-size:20px; color:{label_color};">{o["odor"]}</span>
+                <div style="height:10px; background:{TRACK}; border-radius:5px;">
+                    <div style="width:{o['proba'] * 100:.0f}%; height:10px; background:{color};
+                                border-radius:5px;"></div>
+                </div>
+                <span style="font-family:{mono}; font-size:18px; color:{TEXT_MUTED};
+                             text-align:right;">{o["proba"]:.2f}</span>
+                {check}
+            </div>""")
+
+    # Missed odors + score (known molecules only)
+    missed = ""
+    if card.get("missed"):
+        chips = "".join(
+            f'<span style="border:1.5px dashed {p["lavender"]}; color:{TEXT_MUTED}; padding:4px 14px; '
+            f'border-radius:10px; font-size:18px;">{m}</span>'
+            for m in card["missed"]
+        )
+        missed = f"""
+            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:16px;">
+                <span style="color:{TEXT_MUTED}; font-size:18px; margin-right:4px;">Missed</span>
+                {chips}
+                <span style="margin-left:auto; font-family:{mono}; font-size:18px;
+                             color:{CHECK};">{card["score"]}</span>
+            </div>"""
+
+    return f"""
+    <div style="background:transparent; font-family:-apple-system, BlinkMacSystemFont,
+                'Segoe UI', Roboto, sans-serif; color:{p["plum"]};">
+      <div style="background:{p["bg_paper"]}; border:1px solid {p["lavender"]}; border-radius:14px;
+                  padding:24px 28px;">
+
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:24px;">
+          <span style="font-size:15px; letter-spacing:0.08em; color:{TEXT_MUTED};">Fiche molécule</span>
+          <span style="background:{badge_bg}; color:{badge_fg}; font-size:17px; padding:6px 18px;
+                       border-radius:10px;">{badge_text}</span>
+        </div>
+
+        <div style="display:grid; grid-template-columns:300px minmax(0,1fr); gap:40px;">
+
+          <div style="border:1.5px dashed {p["lavender"]}; border-radius:16px; padding:28px 16px 24px;
+                      text-align:center; align-self:start;">
+            <img src="data:image/png;base64,{card["structure_png"]}"
+                 style="width:{image_size}px; height:{image_size}px; object-fit:contain;">
+            <div style="color:{TEXT_MUTED}; font-size:17px; line-height:1.5; margin-top:12px;">
+              Structure dessinée<br>par RDKit
+            </div>
+          </div>
+
+          <div>
+            <div style="font-size:32px; font-weight:600; color:{p["plum"]}; margin-bottom:14px;">{card["name"]}</div>
+            <div style="background:{p["bg_plot"]}; border:1px solid {TRACK}; border-radius:12px;
+                        padding:14px 22px; margin-bottom:18px; font-family:{mono}; font-size:20px;
+                        color:{p["plum"]};">{card["smiles"]}</div>
+            {"".join(rows)}
+            {missed}
+            <div style="color:{TEXT_MUTED}; font-size:18px; line-height:1.5; margin-top:18px;">{card["source"]}</div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+    """
