@@ -1,7 +1,9 @@
 from langchain.chat_models import init_chat_model
 from langchain.agents import create_agent
 from dotenv import load_dotenv
-from odormap.agent_functions import find_molecules_from_smells, smiles_to_name, find_odors_from_smiles, find_odors_from_molecule_name, similar_molecules_from_smiles, similar_molecules_from_name, get_similar_molecules, find_all
+from odormap.agent_functions import find_molecules_from_smells, smiles_to_name, find_odors_from_smiles
+from odormap.agent_functions import find_odors_from_molecule_name, similar_molecules_from_smiles, similar_molecules_from_name
+from odormap.agent_functions import find_all, show_molecule_card
 
 
 load_dotenv()
@@ -66,6 +68,19 @@ OdorMap's closest matches are:
 1. A
 2. B
 3. C
+
+When the user asks about one specific molecule, call show_molecule_card for
+that molecule so its card appears on the website. Pass the original name with
+input_type="name", or the original SMILES with input_type="smiles".
+
+For structure and odor questions, answer from the card. Distinguish recorded
+odors from predicted odors. For similarity questions, also use the similarity
+tool and keep the card focused on the molecule the user asked about.
+For a general odor brief with no specific molecule, leave the card alone.
+
+any question that is asked about a SMILES structure,
+you should include the name of the molecule in your answer!
+Dont ask if user wants more details.
 """
 
 # LLM MODEL INITIATION
@@ -80,6 +95,7 @@ tools = [
     similar_molecules_from_name,
     similar_molecules_from_smiles,
     find_all,
+    show_molecule_card
 ]
 
 # AGENT INITIATION
