@@ -19,7 +19,7 @@ from odormap.molecule_card import molecule_card
 app = FastAPI()
 
 ## Model to load
-MODEL_PATH = "models/dnn_model.joblib"
+MODEL_PATH = "models/gnn_model.joblib"
 model = joblib.load(MODEL_PATH)
 
 # Root endpoint
