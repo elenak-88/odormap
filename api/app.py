@@ -63,4 +63,4 @@ def query_base_line_agent(query: str):
 
 @app.get("/molecule_card")
 def get_molecule_card(SMILE_mol: str):
-    return molecule_card(app.state.model, SMILE_mol)
+    return molecule_card(model, SMILE_mol)
