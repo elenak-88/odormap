@@ -57,7 +57,7 @@ def get_df_index_similar_odors(odor, df):
     model = load_model_KN(X_train)
 
     # find close odor with radius defined in load_model
-    indices = model.radius_neighbors([odor])
+    indices = model.radius_neighbors([odor], sort_results=True)
 
     # molecules names
     similar_molecules = df["name"].iloc[indices[1][0]]
