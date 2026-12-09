@@ -50,6 +50,7 @@ def get_df_index_similar_odors(odor, df):
 
     # load data
     # df = pd.read_csv("DATA/full_data_with_name.csv")
+
     # Dataframe with odors binary vectors (non classification task)
     X_train = df.drop(columns=["nonStereoSMILES", "name", "descriptors"])
 
@@ -484,14 +485,15 @@ def plot_odor_neighbors_on_GNN_map(odor, dimension=2, reducer_type="UMAP"):
     if reducer_type=="PCA":
         reducer = PCA(n_components=dimension)
     elif reducer_type=="UMAP":
-        reducer = umap.UMAP(n_components=dimension, n_neighbors=15, metric="cosine", random_state=42)
+        reducer = umap.UMAP(n_components=dimension, n_neighbors=15, random_state=42)
     else:
         print("reducer type can be 'UMAP' or 'PCA', default is UMAP")
 
     # Projection du dataset
+    X_nd = reducer.fit_transform(Z)
+
     # find df indices of neighbors
     _, indices, neighbors_names = get_df_index_similar_odors(odor, df_gnn)
-    X_nd = reducer.fit_transform(Z)
 
     # Coordonnées des voisins
     neighbors_nd = X_nd[indices]
