@@ -11,8 +11,8 @@ artifact_build_repo:
 		--description="Repository for storing Docker images"
 
 docker_build_artifact:
-	docker build --platform linux/amd64 --provenance=false -t ${GAR_IMAGE_NAME}:prod .
-	#docker build -t ${GAR_IMAGE_NAME}:prod .
+# 	docker build --platform linux/amd64 --provenance=false -t ${GAR_IMAGE_NAME}:prod .
+	docker build -t ${GAR_IMAGE_NAME}:prod .
 
 docker_run:
 	docker run -p 8111:8000 ${IMAGE_NAME}
