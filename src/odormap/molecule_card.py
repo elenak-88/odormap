@@ -13,7 +13,7 @@ from rdkit.Chem.Draw import rdMolDraw2D
 from odormap.data import load_gnn_data
 from odormap.ifra import ifra_status, load_ifra_prohibited
 from odormap.models import predict_proba_df, load_model_KN
-from odormap.predict import is_gnn
+from odormap.predict import is_gnn, predict
 from odormap.preprocessing import add_morgan_fp, get_odor_labels
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -64,38 +64,39 @@ ALT_DF = pd.read_csv(os.path.join(ROOT, "DATA", "full_data_with_name.csv"))
 ODOR_COLS = [c for c in ALT_DF.columns if c not in ("nonStereoSMILES", "name", "descriptors")]
 
 
-# Molecules used for the alternatives (loaded once)
-ALT_DF = pd.read_csv(os.path.join(ROOT, "DATA", "full_data_with_name.csv"))
-ODOR_COLS = [c for c in ALT_DF.columns if c not in ("nonStereoSMILES", "name", "descriptors")]
+def odor_alternatives(model, smiles, exclude_name=None, top_k=3, n_fallback=50):
+    """Return the top_k molecules whose odors are closest to the predicted odors of `smiles`.
 
-
-def odor_alternatives(target_odors, exclude_name=None, top_k=3, n_fallback=50):
-    """Return the top_k closest-odor molecules found by get_df_index_similar_odors (closest first).
-
-    If the radius of the KNN model holds too few molecules (molecules with many odors often
-    have no neighbor inside it), the n_fallback nearest neighbors of the same model are added.
+    The odors are predicted exactly as in predict_similar_molecules: predict(model, smiles)["odors"],
+    turned into a binary vector in the order of get_odor_labels().
+    Neighbors come from get_df_index_similar_odors (radius of load_model_KN, closest first).
+    If the radius holds too few molecules, the n_fallback nearest neighbors of the same model are added.
     Molecules prohibited by IFRA 51, molecules without a name and the molecule itself are excluded.
     """
     # Imported here: odor_map.py loads heavy libraries, only needed for prohibited molecules
     from odormap.models import load_model_KN
     from odormap.odor_map import get_df_index_similar_odors
 
-    target = set(target_odors)
-    if not target:
+    # 1. Predicted odors -> binary vector (same as predict_similar_molecules)
+    predicted_odors = predict(model, smiles)["odors"]
+    if not predicted_odors:
         return []
+    odor = np.zeros(len(LABELS))
+    odor[[LABELS.index(o) for o in predicted_odors]] = 1
 
-    # Molecules within the radius, sorted from closest to farthest
-    odor = np.array([float(o in target) for o in ODOR_COLS])     # same column order as the KNN model
+    # 2. Molecules within the radius, sorted from closest to farthest
     X_train, idx, _ = get_df_index_similar_odors(odor, ALT_DF)
     idx = list(idx)
 
-    # Radius too small: add the nearest neighbors of the same model (also sorted by distance)
-    if len(idx) < top_k + 1:
-        query = pd.DataFrame([odor], columns=X_train.columns)
-        _, nearest = load_model_KN(X_train).kneighbors(query, n_neighbors=min(n_fallback, len(X_train)))
-        idx += [i for i in nearest[0] if i not in set(idx)]
+    # 3. Radius too small: add the nearest neighbors of the same model (also sorted by distance)
+    # if len(idx) < top_k + 1:
+    #     query = pd.DataFrame([odor], columns=X_train.columns)
+    #     _, nearest = load_model_KN(X_train).kneighbors(query, n_neighbors=min(n_fallback, len(X_train)))
+    #     seen = set(idx)
+    #     idx += [i for i in nearest[0] if i not in seen]
 
-    # Keep the first top_k molecules that are not excluded
+    # 4. Keep the first top_k molecules that are not excluded
+    target = set(predicted_odors)
     excluded = PROHIBITED_NAMES | {exclude_name}
     alternatives = []
     for i in idx:
@@ -214,8 +215,7 @@ def molecule_card(model, smiles, top_n=4):
     ifra_name = ifra_status(smiles, IFRA_PROHIBITED)
     alternatives = []
     if ifra_name:
-        target_odors = real_odors or list(top.index[:top_n])   # real odors if known, else predicted
-        alternatives = odor_alternatives(target_odors, exclude_name=name, top_k=3)
+        alternatives = odor_alternatives(model, smiles, exclude_name=name, top_k=3)
 
     return {
         "name": name,
