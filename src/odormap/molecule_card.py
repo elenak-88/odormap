@@ -10,10 +10,12 @@ import requests
 from rdkit import Chem
 from rdkit.Chem.Draw import rdMolDraw2D
 
+from odormap.data import load_gnn_data, DATA_PATH
 from odormap.ifra import ifra_status, load_ifra_prohibited
-from odormap.models import predict_proba_df
+from odormap.models import predict_proba_df, load_model_KN
 from odormap.predict import is_gnn
 from odormap.preprocessing import add_morgan_fp, get_odor_labels
+from odormap.odor_map import get_df_index_similar_odors
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 #DATA_PATH = os.path.join(ROOT, "DATA", "full_data_with_name.csv")
@@ -61,28 +63,28 @@ NAME_TO_SMILES = {info["name"]: s for s, info in KNOWN.items() if info["name"]}
 def odor_alternatives(target_odors, exclude_name=None, top_k=3, n_fallback=30):
     """Return the top_k molecules with the closest odors, using get_df_index_similar_odors (odor_map.py).
 
+    The molecules come from load_gnn_data (same filtered DataFrame for the search and the names).
     get_df_index_similar_odors returns the molecules within the radius of the KNN model.
     When the radius gives fewer than top_k usable molecules (molecules with many odors
     often have no neighbor inside the radius), the n_fallback nearest neighbors of the same
     KNN model (load_model_KN) are added. Candidates are ranked by Jaccard similarity;
     molecules prohibited by IFRA 51, molecules without a name and the molecule itself are excluded.
     """
-    # Imported here: odor_map.py loads heavy libraries (UMAP, Plotly...), only needed for prohibited molecules
-    from odormap.models import load_model_KN
-    from odormap.odor_map import get_df_index_similar_odors
-
     target = set(target_odors)
     if not target:
         return []
 
     # odor_map.py uses paths relative to the project root ("DATA/...", "models/...")
     with contextlib.chdir(ROOT):
+        # Same DataFrame for the neighbor search and the names (rows must match)
+        df, _ = load_gnn_data(path=DATA_PATH, percentile=99.9)
+        names = df["name"].reset_index(drop=True)
+
         odor = np.array([1.0 if o in target else 0.0 for o in LABELS])
-        X_train, indices, _ = get_df_index_similar_odors(odor)
-        if list(X_train.columns) != LABELS:                 # make sure the vector follows the CSV column order
+        X_train, indices, _ = get_df_index_similar_odors(odor, df)
+        if list(X_train.columns) != LABELS:                 # make sure the vector follows the column order
             odor = np.array([1.0 if o in target else 0.0 for o in X_train.columns])
-            X_train, indices, _ = get_df_index_similar_odors(odor)
-        names = pd.read_csv(os.path.join("DATA", "full_data_with_name.csv"), usecols=["name"])["name"]
+            X_train, indices, _ = get_df_index_similar_odors(odor, df)
 
         candidate_idx = list(indices)
         if len(candidate_idx) < top_k + 1:                  # radius too small: add the nearest neighbors
@@ -111,7 +113,6 @@ def odor_alternatives(target_odors, exclude_name=None, top_k=3, n_fallback=30):
 
     candidates.sort(key=lambda a: (-a["similarity"], -len(a["shared_odors"])))
     return candidates[:top_k]
-
 
 def canonical(smiles):
     """Canonical SMILES, so that two spellings of the same molecule match."""
