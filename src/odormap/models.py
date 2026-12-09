@@ -190,7 +190,7 @@ def load_model_KN(X):
     """
 
     # Nearest neighbors model
-    model_KN = NearestNeighbors(radius=0.02, metric="hamming") # metric = "cosine" si on travaille avec des vecteurs poids
+    model_KN = NearestNeighbors(radius=0.01, metric="hamming") # metric = "cosine" si on travaille avec des vecteurs poids
     model_KN.fit(X)
 
     return model_KN

@@ -129,7 +129,7 @@ def predict_similar_molecules_GNN(model, smile):
     odor[odors_index_descriptor] = 1
 
     # plot results
-    fig, molecules_list = plot_odor_neighbors_on_GNN_map(odor, dimension=2, reducer_type="UMAP")
+    fig, molecules_list = plot_odor_neighbors_on_GNN_map(odor, dimension=2, reducer_type="PCA")
 
     return fig, list(molecules_list)
 
