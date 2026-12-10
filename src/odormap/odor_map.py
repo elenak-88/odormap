@@ -5,7 +5,7 @@ import umap
 import numpy as np
 import matplotlib.pyplot as plt
 from odormap.models import load_model_KN, dnn_fit
-from odormap.preprocessing import add_morgan_fp
+from odormap.preprocessing import add_morgan_fp, get_odor_labels
 from odormap.gnn_model import to_graphs
 from odormap.data import load_gnn_data
 from matplotlib.patches import Ellipse
@@ -66,6 +66,11 @@ def get_df_index_similar_odors(odor, df):
     return X_train, indices[1][0], similar_molecules.dropna()
 
 
+def get_zone(label, df, odors_list):
+
+    X_label = df["label"]
+    return points_2d
+
 
 def plot_zone(points_2d, label, color=None, alpha=0.25):
     hull = ConvexHull(points_2d)
@@ -85,7 +90,8 @@ def _rgba(color, a):
 
 
 def plot_density_zone(fig, points_2d, label, color="#C2308F",
-                      mass=0.8, alpha=0.3, grid_size=200):
+                      mass=0.8, alpha=0.3, grid_size=200,
+                      background=True):
     kde = gaussian_kde(points_2d.T)
     pad = 0.2 * (points_2d.max(axis=0) - points_2d.min(axis=0))
     xmin, ymin = points_2d.min(axis=0) - pad
@@ -102,6 +108,8 @@ def plot_density_zone(fig, points_2d, label, color="#C2308F",
     paths = cs.get_paths() if hasattr(cs, "get_paths") else cs.collections[0].get_paths()
     plt.close(fig_tmp)
 
+    n_before = len(fig.data)
+
     first = True
     for path in paths:
         for poly in path.to_polygons():
@@ -115,8 +123,19 @@ def plot_density_zone(fig, points_2d, label, color="#C2308F",
                 legendgroup=label,
                 showlegend=first,
                 hoverinfo="skip",
+                meta="zone",
             ))
             first = False
+
+    if background:
+        old, new = fig.data[:n_before], fig.data[n_before:]
+        # position juste après la dernière trace "base" ou "zone" existante
+        pos = 0
+        for i, tr in enumerate(old):
+            if tr.meta in ("base", "zone"):
+                pos = i + 1
+        fig.data = old[:pos] + new + old[pos:]
+
     return fig
 
 
@@ -132,6 +151,7 @@ def plot_odor_map(X_2d, query_2d=None, neighbors_2d=None, neighbors_names=None):
         marker=dict(color=PALETTE["lavender"], opacity=0.55, size=6),
         name="All molecules",
         hoverinfo="skip",
+        meta="base",
     ))
 
     # Les 5 voisins
@@ -314,6 +334,20 @@ def plot_odor_neighbors_on_odor_map(odor, dimension=2, reducer_type="UMAP"):
         fig = plot_odor_map_3d(X_nd, odor_nd, neighbors_nd)
     else:
         print("dimension must be 2 or 3")
+
+    ### get labels of all odor descriptors
+    labels = get_odor_labels()
+
+    odors_labels = [labels[i] for i,elt in enumerate(odor.astype(int)) if elt==1]
+
+
+    # plot zones of odor labels
+    for i, odor_label in enumerate(odors_labels):
+        odor_descriptor = np.array([int(label==odor_label) for label in labels])
+        _, index_odor_label, _ = get_df_index_similar_odors(odor_descriptor, df)
+
+        odor_label_2d = X_nd[index_odor_label]
+        fig = plot_density_zone(fig, odor_label_2d, label=odor_label, color=ODOR_COLORS[i % len(ODOR_COLORS)], mass=0.5, grid_size=400)
 
     return fig, neighbors_names
 
